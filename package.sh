@@ -25,6 +25,19 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 cp .build/release/halo "$APP/Contents/MacOS/halo"   # = CFBundleExecutable
 
+# SwiftPM resource bundles. halo links no target with resources today,
+# so the build produces none and this loop copies nothing; it is here for
+# when a sill product that carries them (ThemeKit's SVG icons) gets
+# linked. Without the bundle in the app, the first lookup ends in the
+# fatalError of SwiftPM's generated Bundle.module accessor. sill looks in
+# the sealed Contents/Resources first; the app root is no option —
+# codesign rejects unsealed contents there. Must precede codesign so the
+# seal covers the bundle. `(N)`: without it zsh aborts the script when
+# nothing matches.
+for b in .build/release/*.bundle(N); do
+  ditto "$b" "$APP/Contents/Resources/${b:t}"
+done
+
 # Stamp the bundle's marketing version so the bundle names the release
 # it came from. The tag this build is FOR arrives as RELEASE_TAG (glyph's
 # release.yml states it on the build step): the draft's tag exists as a
