@@ -25,18 +25,15 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/Info.plist"
 cp .build/release/halo "$APP/Contents/MacOS/halo"   # = CFBundleExecutable
 
-# SwiftPM resource bundles. halo links no target with resources today,
-# so the build produces none and this loop copies nothing; it is here for
-# when a sill product that carries them (ThemeKit's SVG icons) gets
-# linked. Without the bundle in the app, the first lookup ends in the
-# fatalError of SwiftPM's generated Bundle.module accessor. sill looks in
-# the sealed Contents/Resources first; the app root is no option —
-# codesign rejects unsealed contents there. Must precede codesign so the
-# seal covers the bundle. `(N)`: without it zsh aborts the script when
-# nothing matches.
-for b in .build/release/*.bundle(N); do
-  ditto "$b" "$APP/Contents/Resources/${b:t}"
-done
+# No SwiftPM resource bundle goes into the app: the build writes none.
+# halo links no target that carries resources, and since sill 9.0.0 no
+# sill target does. Don't copy .build/release/*.bundle here. SwiftPM
+# leaves a bundle that an earlier build produced in the build dir, and CI
+# restores that dir from its cache: the glob put sill 8.9.2's
+# sill_ThemeKit.bundle into a facet v8.0.0 draft's Facet.zip (facet#501,
+# 2026-12-09). If a dependency ships a bundle again, copy that one by
+# name into Contents/Resources before codesign (the app root is no
+# option: codesign rejects unsealed contents there).
 
 # Stamp the bundle's marketing version so the bundle names the release
 # it came from. The tag this build is FOR arrives as RELEASE_TAG (glyph's
