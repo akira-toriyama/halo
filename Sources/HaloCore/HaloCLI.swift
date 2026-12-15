@@ -28,8 +28,10 @@ public enum HaloCLI {
                                 run: emitSchema),
                 ]),
             ],
-            // The floor lists 3 for every tool; say that halo never returns it.
-            exitCodes: [CLIKit.ExitCode.daemonNotRunning: "halo has no command that needs the running agent"],
+            // CLIKit lists the family floor (0, 2, 3) in every help; halo has
+            // no command that needs the running agent, so it never exits 3.
+            exitCodes: [CLIKit.ExitCode.daemonNotRunning:
+                            "halo never exits 3: none of its commands needs the running agent"],
             footer: """
             CONFIG
               ~/.config/halo/config.toml is the single source of truth, hot-reloaded
