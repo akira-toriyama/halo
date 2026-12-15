@@ -70,7 +70,7 @@ enum HaloApp {
 
         // Refresh the taplo schema sidecar next to the user config so editor
         // completion/validation just works (idempotent; writes only on change,
-        // and the watcher polls config.toml's mtime not this sibling, so no
+        // and the config watcher ignores a sibling of config.toml, so no
         // hot-reload churn). Best-effort — never blocks start.
         HaloConfig.installSchema()
 

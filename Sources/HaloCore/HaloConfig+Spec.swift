@@ -114,8 +114,10 @@ extension HaloConfig {
     }
 
     /// Write the schema next to the user config. IDEMPOTENT (writes only
-    /// when the content differs) so it never churns the file or trips the
-    /// watcher (which polls `config.toml`'s mtime, not this sibling).
+    /// when the content differs) so it never churns the file. It cannot
+    /// trip the hot-reload either: the config watcher decides a change by
+    /// what `config.toml` itself resolves to, and a sibling written into
+    /// the same directory is not one (sill FileWatch).
     /// Creates `~/.config/halo/` if absent. Best-effort: a failure is
     /// non-fatal (completion just won't resolve), so the app never fails
     /// to start over it. Returns true if it actually wrote.

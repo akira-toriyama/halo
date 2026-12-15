@@ -22,8 +22,8 @@
 //   Halo       executable: @main, the private-SkyLight event seam, the
 //              overlay window + ring view, BorderFX (NSColor
 //              materialization over sill's clockless resolve), the AX
-//              focus-shake, the focus-sound. The ONLY module that
-//              imports AppKit.
+//              focus-shake, the focus-sound, the config.toml hot-reload
+//              (sill FileWatch). The ONLY module that imports AppKit.
 //
 // Tests live under Tests/HaloCoreTests.
 
@@ -58,13 +58,14 @@ let package = Package(
         // rest of the family. `ConfigSchema` drives BOTH the config.toml
         // decode AND the JSON Schema emitted for taplo completion
         // (`halo --emit-schema`); sill's ThemeKitUI churn reaches none of the
-        // products halo links.
+        // products halo links. 9.1.0 is the floor because it ships
+        // `FileWatch` (sill#244), the hot-reload trigger.
         //
         // COUPLED with swift-toml-edit below: sill >= 8.1.0 requires
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — bumping either
         // alone fails to resolve, so they move together in one commit.
         // Dependabot ignores akira-toriyama/*, so nothing else warns.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "9.0.0")),
+        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "9.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module halo reads config with (`Toml.parseFlat`,
         // the sole call site); the module name is unchanged so `import Toml`
@@ -93,6 +94,9 @@ let package = Package(
             dependencies: [
                 "HaloCore",
                 .product(name: "Effects", package: "sill"),
+                // FileWatch: the config-file watcher that triggers the
+                // config.toml hot-reload (BorderController).
+                .product(name: "FileWatch", package: "sill"),
             ]),
         // Pure-logic tests, plus the drift guard: the committed
         // config.schema.json must equal the live `configSpec.jsonSchema()`.

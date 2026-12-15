@@ -85,7 +85,8 @@ Keys mirror facet's `[border]` surface:
   grow the same pets.
 
 Unknown or malformed keys are ignored and keep the default. Edits apply
-**live** — halo hot-reloads `config.toml` within ~0.4s, no restart.
+**live** — halo watches `config.toml` and hot-reloads it once a save
+settles, no restart.
 
 ## Build / run (dev)
 
