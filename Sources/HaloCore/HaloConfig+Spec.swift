@@ -3,7 +3,7 @@
 // source into BOTH:
 //
 //   • the decode (`HaloConfig.load` → `configSpec.decode`)
-//   • the JSON Schema (`halo --emit-schema`) taplo uses for editor
+//   • the JSON Schema (`halo config --emit-schema`) taplo uses for editor
 //     completion + validation
 //
 // so a key can never be in the parser but missing from the schema (or
@@ -29,7 +29,7 @@ import Toml
 extension HaloConfig {
 
     /// The single declarative spec. Drives `load`'s decode and
-    /// `--emit-schema`. Sections mirror the `[blocks]` in `config.toml`.
+    /// `config --emit-schema`. Sections mirror the `[blocks]` in `config.toml`.
     /// Computed (not a stored `let`) so it needn't be `Sendable` — the
     /// `apply` closures capture keypaths; rebuilding ~20 small fields on
     /// the rare config (re)load is free.
@@ -100,7 +100,7 @@ extension HaloConfig {
         )
     }
 
-    /// The `config.toml` JSON Schema (Draft-07). Drives `halo
+    /// The `config.toml` JSON Schema (Draft-07). Drives `halo config
     /// --emit-schema` and the sidecar install — generated from the one
     /// `configSpec`, so it can never drift from the decode.
     public static var jsonSchema: String { configSpec.jsonSchema() }

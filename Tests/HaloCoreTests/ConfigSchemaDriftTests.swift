@@ -4,7 +4,7 @@ import XCTest
 /// The committed `config.schema.json` (shipped next to `config.toml`,
 /// pointed at by its `#:schema` directive) MUST equal what the live spec
 /// emits — otherwise editor completion drifts from the actual parser.
-/// Regenerate with: `halo --emit-schema > config.schema.json`.
+/// Regenerate with: `halo config --emit-schema > config.schema.json`.
 final class ConfigSchemaDriftTests: XCTestCase {
 
     func testCommittedSchemaMatchesSpec() throws {
@@ -19,6 +19,6 @@ final class ConfigSchemaDriftTests: XCTestCase {
         XCTAssertEqual(
             committed, HaloConfig.jsonSchema,
             "config.schema.json is stale — run "
-                + "`halo --emit-schema > config.schema.json` and commit.")
+                + "`halo config --emit-schema > config.schema.json` and commit.")
     }
 }

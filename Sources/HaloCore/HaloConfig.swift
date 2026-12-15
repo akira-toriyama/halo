@@ -14,7 +14,7 @@ import Toml
 // Pure: colors stay `HexColor` (sill's Palette vocabulary); the app
 // materializes `NSColor` at the AppKit seam. Decode is driven by ONE
 // declarative `configSpec` (see `HaloConfig+Spec.swift`), which ALSO
-// emits the `config.toml` JSON Schema (`halo --emit-schema`) — so the
+// emits the `config.toml` JSON Schema (`halo config --emit-schema`) — so the
 // parser and the editor-completion schema can never drift.
 public struct HaloConfig: Sendable {
     // --- border theme (mirror of facet [border]) ---
@@ -82,7 +82,7 @@ public struct HaloConfig: Sendable {
     }
 
     /// Structural validation against the SAME `configSpec` that drives the
-    /// decode and `--emit-schema` (sill's `Spec.validate`): the STRICT
+    /// decode and `config --emit-schema` (sill's `Spec.validate`): the STRICT
     /// counterpart to the lenient `parse`, surfacing the type / enum /
     /// range / unknown-key mismatches the decode clamps or drops. Returns
     /// every violation (empty = valid); throws only when `text` is not
