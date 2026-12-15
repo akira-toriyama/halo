@@ -1,0 +1,9 @@
+# Words this repository uses that Vale does not know, one per line.
+configSpec
+connectionNotify
+defocus
+dragThreshold
+drainPump
+minSize
+procs
+sketchybar
