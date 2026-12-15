@@ -123,8 +123,7 @@ is deliberately excluded from logging — it fires continuously during a drag.
 **safety-net poll** — the 0.4s timer that re-subscribes the on-screen set and
 re-hugs regardless of events. Not the tracking mechanism (the seam is); it is the
 backstop, so a window opened after launch starts emitting and a missed event
-cannot leave the ring stale. It also carries the config mtime check. Owned by
-the controller, like the config it re-reads. `Sources/Halo/Border.swift`,
+cannot leave the ring stale. Owned by the controller. `Sources/Halo/Border.swift`,
 *BorderController.start()*.
 
 **settle re-resolve** — the 16 / 40 / 80ms re-checks fired after FRONT or
@@ -307,12 +306,13 @@ Phase 3 (unifying the family's CLI grammar) halo is deliberately OUT of the
 domain-verb grammar, because inventing a control CLI would be a feature, not a
 refactor. `Sources/Halo/HaloApp.swift`, *header*.
 
-**hot-reload** — re-reading and re-applying the config when its mtime changes,
-within ~0.4s, no restart. Triggered off the existing safety-net poll rather than
-a file watcher, which also covers editors that atomically REPLACE the file (mtime
-and inode change either way). One `applyConfig` path serves both launch and
-reload, so every tunable lands the same way.
-`Sources/Halo/Border.swift`, *reloadIfConfigChanged()*.
+**hot-reload** — re-reading and re-applying the config when the file changes, no
+restart. sill's `FileWatcher` triggers it: it follows the path, so an in-place
+write, an editor's atomic replace, a delete and re-create, a config directory
+that appears later and a symlinked config all reload, and it fires once the save
+has been quiet for its debounce (150 ms by default). One `applyConfig` path
+serves both launch and reload, so every tunable lands the same way.
+`Sources/Halo/Border.swift`, *reloadConfig()*.
 
 **the spec** — `configSpec`, one declarative `ConfigSchema.Spec<HaloConfig>` that
 drives the decode, the emitted JSON Schema AND the load-time validate. The point
@@ -325,8 +325,9 @@ rather than being restated. `Sources/HaloCore/HaloConfig+Spec.swift`, *configSpe
 
 **schema sidecar** — `config.schema.json`, written next to the user's config on
 launch so editor completion and validation just work. Idempotent, writes only on
-change, and the hot-reload watcher polls `config.toml` rather than this sibling —
-so refreshing it cannot cause reload churn.
+change, and the hot-reload watcher decides a change by what `config.toml` itself
+resolves to, so a sibling written next to it is not one — refreshing it cannot
+cause reload churn.
 `Sources/HaloCore/HaloConfig+Spec.swift`, *installSchema()*.
 
 **clamp-to-default** — the config error policy: an unknown or malformed key keeps
@@ -363,7 +364,8 @@ same name. halo needs nothing from facet and pairs with it by choice. `README.md
 
 **what sill owns** — the shared math and drawing: the effect catalog
 (`EffectSpec`), the clockless border resolve, the flash roll, `drawLinePets`, the
-colour-token grammar, and `ConfigSchema`. The standing direction is to EXTEND the
+colour-token grammar, `ConfigSchema`, the process logger (`LogKit`) and the
+config-file watcher (`FileWatch`). The standing direction is to EXTEND the
 library rather than reimplement — the north star being "never say *copy facet's
 theme* again". `CLAUDE.md`, *Shared libraries*.
 
@@ -373,7 +375,7 @@ surface. Everything here is app-side by necessity, not by preference.
 
 **Core vs App** — the two modules. `HaloCore` is pure: the config decode and
 schema, the resolve over snapshots, the overlay ↔ ring geometry, the shake
-curve, the pet orbit speed, and `Log` — nothing that imports AppKit, SkyLight
+curve, the pet orbit speed, and the process `log` — nothing that imports AppKit, SkyLight
 or AX, so all of it runs under `Tests/HaloCoreTests` with no window server.
 `Halo` is the executable: the event seam, the overlay window, `BorderFX`'s
 `NSColor` materialization, the AX shake, the sound. The test is the placement

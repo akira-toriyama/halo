@@ -1,6 +1,7 @@
 import AppKit
 import QuartzCore   // CACurrentMediaTime — line-pet animation clock
 import Effects      // sill: drawLinePets / LinePet / NSColor(HexColor)
+import FileWatch    // sill: FileWatcher — the config.toml hot-reload trigger
 import HaloCore
 
 // The ring overlay + its driver.
@@ -16,8 +17,8 @@ import HaloCore
 // `HaloCore.RingGeometry`; the pick itself is `HaloCore.FocusResolver`.
 //
 // BorderController is the ONE owner of the config: it loads it, hot-reloads
-// it off its own 0.4s safety-net poll, and hands every tunable to fx /
-// shake / ring / sound through `applyConfig`.
+// it when sill's `FileWatcher` reports a change to config.toml, and hands
+// every tunable to fx / shake / ring / sound through `applyConfig`.
 //
 // @MainActor: every entry point (events, timers, the settle re-resolves)
 // arrives on the main run loop; the timer / dispatch closures re-enter via
@@ -37,7 +38,10 @@ final class BorderController {
     private let selfPID = ProcessInfo.processInfo.processIdentifier
     private var lastWID: UInt32 = 0
     private var didFirstResolve = false
-    private var lastConfigMtime: Date?
+    /// Watches config.toml for the hot-reload. Armed at the end of `init`,
+    /// right after the launch load, so a save made from then on is not
+    /// missed; it lives as long as the controller (releasing it stops it).
+    private var configWatcher: FileWatcher?
     /// The ONE 30 Hz redraw heartbeat — pumps `ring.needsDisplay` while the
     /// border animates (rainbow / breathing / flash) OR line-pets orbit. Both
     /// ride a single wall clock in `RingView.draw`; this is just the cadence,
@@ -61,14 +65,28 @@ final class BorderController {
         overlay.contentView = ring
 
         applyConfig(config)
-        lastConfigMtime = Self.configMtime()
+
+        // FileWatcher follows the PATH: an in-place write, an editor's atomic
+        // replace, a delete and re-create, a missing `~/.config/halo/` that
+        // appears later and a symlinked config are all seen, and a sibling
+        // written next to it (the schema sidecar) is not a change — each one
+        // pinned by sill's FileWatcherTests. Its trailing debounce (150 ms by
+        // default) hands `load()` the file once the save has settled. The
+        // transitions it traces are debug detail; the reload is the
+        // operational line.
+        let watcher = FileWatcher(path: HaloConfig.configFilePath,
+                                  trace: { log.debug("config watch: \($0)") }) { [weak self] in
+            self?.reloadConfig()
+        }
+        watcher.start()
+        configWatcher = watcher
     }
 
     /// First resolve + the safety net (yabai-style): periodically
     /// re-subscribe the on-screen set + re-hug, so windows opened after
     /// launch start emitting MOVE/RESIZE and a missed event can't leave the
     /// ring stale. The live, smooth tracking still comes from the ~5ms
-    /// events. The same tick carries the config mtime check (hot-reload).
+    /// events.
     func start() {
         poll()
         let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
@@ -124,33 +142,23 @@ final class BorderController {
 
     private func stopRedraw() { redrawTimer?.invalidate(); redrawTimer = nil }
 
-    private static func configMtime() -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: HaloConfig.configFilePath))?[.modificationDate] as? Date
-    }
-
-    /// Hot-reload: re-read + re-apply config when its mtime changes.
-    /// Driven off the existing 0.4s safety-net poll (≤0.4s latency), which
-    /// also covers editors that atomically replace the file (mtime/inode
-    /// changes regardless). halo has no CLI/DNC client like facet, so
-    /// polling the file's mtime is the natural trigger.
-    private func reloadIfConfigChanged() {
-        let m = Self.configMtime()
-        guard m != lastConfigMtime else { return }
-        lastConfigMtime = m
-        Log.line("config changed → hot-reload")
+    /// Hot-reload: re-read + re-apply config.toml. `configWatcher` calls it
+    /// once a change to the file has settled.
+    private func reloadConfig() {
+        log.line("config changed → hot-reload")
         applyConfig(HaloConfig.load())
         // If shake was just turned on but Accessibility isn't granted,
         // fire() would silently no-op — say so (grant takes effect live,
         // no restart, since fire() re-checks trust each time).
         if cfg.shake && !WindowShake.trusted {
-            Log.line("shake is on but Accessibility isn't granted — enable halo in "
+            log.line("shake is on but Accessibility isn't granted — enable halo in "
                 + "System Settings → Privacy & Security → Accessibility (no restart needed)")
         }
     }
 
     /// A window-server event arrived (fired on the main thread).
     func onEvent(_ event: UInt32) {
-        if event != WindowServerEvents.MOVE { Log.debug("evt-\(event)") }
+        if event != WindowServerEvents.MOVE { log.debug("evt-\(event)") }
         update(trigger: "event-\(event)", resubscribe: event == WindowServerEvents.FRONT)
         // 1508 (app-switch) / 808 (same-app window-switch) fire BEFORE the
         // window server's z-order settles, so the immediate re-resolve reads
@@ -168,9 +176,8 @@ final class BorderController {
         }
     }
 
-    /// Periodic safety-net pass (re-subscribe the on-screen set + re-hug),
-    /// plus the hot-reload mtime check.
-    func poll() { reloadIfConfigChanged(); update(trigger: "poll", resubscribe: true) }
+    /// Periodic safety-net pass: re-subscribe the on-screen set + re-hug.
+    func poll() { update(trigger: "poll", resubscribe: true) }
 
     /// One pass over a SINGLE window-server snapshot — drives both the
     /// per-window (re)subscription AND the focused-window resolve.
@@ -178,7 +185,7 @@ final class BorderController {
         let t0 = ProcessInfo.processInfo.systemUptime
         let info = windowInfo()
         let resolveMs = (ProcessInfo.processInfo.systemUptime - t0) * 1000
-        if trigger == "poll" { Log.debug(String(format: "resolve %.2fms (%d windows)", resolveMs, info.count)) }
+        if trigger == "poll" { log.debug(String(format: "resolve %.2fms (%d windows)", resolveMs, info.count)) }
 
         if resubscribe {
             events.requestWindows(info.map(\.id))
@@ -194,7 +201,7 @@ final class BorderController {
         ring.needsDisplay = true
         if wid != lastWID {
             lastWID = wid
-            Log.debug(String(format: "focus → wid=%u via %@ (resolve %.2fms)", wid, trigger, resolveMs))
+            log.debug(String(format: "focus → wid=%u via %@ (resolve %.2fms)", wid, trigger, resolveMs))
             fx.flash()
             syncRedraw()
             // Gate the shake + sound on didFirstResolve (set once, never

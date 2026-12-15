@@ -70,7 +70,7 @@ enum HaloApp {
 
         // Refresh the taplo schema sidecar next to the user config so editor
         // completion/validation just works (idempotent; writes only on change,
-        // and the watcher polls config.toml's mtime not this sibling, so no
+        // and the config watcher ignores a sibling of config.toml, so no
         // hot-reload churn). Best-effort — never blocks start.
         HaloConfig.installSchema()
 
@@ -95,7 +95,7 @@ final class HaloDelegate: NSObject, NSApplicationDelegate {
     private var border: BorderController!
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        Log.line("halo up (verbose=\(Log.enabled))")
+        log.line("halo up (verbose=\(log.debugEnabled))")
 
         border = BorderController(events: events)
 
@@ -104,14 +104,14 @@ final class HaloDelegate: NSObject, NSApplicationDelegate {
         // feature is on — `shake = false` keeps halo permission-free.
         if border.config.shake,
            !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
-            Log.line("focus-shake needs Accessibility — grant halo in System Settings → "
+            log.line("focus-shake needs Accessibility — grant halo in System Settings → "
                 + "Privacy & Security → Accessibility, then restart (or set shake = false)")
         }
 
         events.onEvent = { [weak self] event in self?.border.onEvent(event) }
 
         guard events.start() else {
-            Log.line("‼️ could not start the window-event seam — exiting")
+            log.line("‼️ could not start the window-event seam — exiting")
             NSApp.terminate(nil); return
         }
         border.start()

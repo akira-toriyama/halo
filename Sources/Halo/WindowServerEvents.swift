@@ -85,18 +85,18 @@ final class WindowServerEvents {
     @discardableResult
     func start() -> Bool {
         guard let newConn = fnNewConn, let regConn = fnRegConn, fnEventPort != nil else {
-            Log.line("‼️ SkyLight window-event symbols unavailable — halo cannot run")
+            log.line("‼️ SkyLight window-event symbols unavailable — halo cannot run")
             return false
         }
         var c: Int32 = 0
         let err = newConn(0, &c)
-        guard err == 0, c != 0 else { Log.line("‼️ SLSNewConnection failed err=\(err)"); return false }
+        guard err == 0, c != 0 else { log.line("‼️ SLSNewConnection failed err=\(err)"); return false }
         cid = c
         liveSubscriber = self
         pumpCID = c
         for ev in Self.subscribed { _ = regConn(c, connectionNotify, ev, nil) }
         guard wireEventPort(c) else { return false }
-        Log.debug("window-event seam up on dedicated cid=\(c)")
+        log.debug("window-event seam up on dedicated cid=\(c)")
         return true
     }
 
@@ -111,11 +111,11 @@ final class WindowServerEvents {
     private func wireEventPort(_ c: Int32) -> Bool {
         guard let getPort = fnEventPort else { return false }
         var port = mach_port_t(MACH_PORT_NULL)
-        guard getPort(c, &port) == 0 else { Log.line("‼️ SLSGetEventPort failed"); return false }
+        guard getPort(c, &port) == 0 else { log.line("‼️ SLSGetEventPort failed"); return false }
         var ctx = CFMachPortContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
         guard let machPort = CFMachPortCreateWithPort(kCFAllocatorDefault, port, drainPump, &ctx, nil),
               let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, machPort, 0) else {
-            Log.line("‼️ CFMachPort wiring failed"); return false
+            log.line("‼️ CFMachPort wiring failed"); return false
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         return true

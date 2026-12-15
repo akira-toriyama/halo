@@ -143,7 +143,7 @@ final class WindowShake {
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
-        Log.debug(String(format: "shake FIRE pid=%d origin=(%.0f,%.0f) amp=%.0f dur=%.0fms",
+        log.debug(String(format: "shake FIRE pid=%d origin=(%.0f,%.0f) amp=%.0f dur=%.0fms",
                          pid, p0.x, p0.y, amplitude, durationMs))
     }
 

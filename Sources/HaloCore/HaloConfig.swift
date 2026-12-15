@@ -6,9 +6,9 @@ import Toml
 // halo configuration. Mirrors facet's `[border]` config surface (same
 // keys / semantics) so the two feel the same: an `effect` palette layered
 // on a base color, with glow / width / cycle / breath. Read from
-// ~/.config/halo/config.toml at launch and hot-reloaded on every mtime
-// change (`BorderController.reloadIfConfigChanged`, off the 0.4s
-// safety-net poll); unknown / malformed keys keep their default (facet's
+// ~/.config/halo/config.toml at launch and hot-reloaded whenever the file
+// changes (`BorderController.reloadConfig`, driven by sill's
+// `FileWatcher`); unknown / malformed keys keep their default (facet's
 // clamp-to-default — a typo can never break the ring).
 //
 // Pure: colors stay `HexColor` (sill's Palette vocabulary); the app
@@ -92,7 +92,7 @@ public struct HaloConfig: Sendable {
     }
 
     /// Load-path validate (the family shape — facet / wand / perch): each
-    /// violation becomes one `config: …` line via `Log.line`; nothing is
+    /// violation becomes one `config: …` line via `log.line`; nothing is
     /// rejected. When the strict `Toml.parse` refuses the file (an unquoted
     /// string, a line without `=`, a datetime — the classic typos, which
     /// the lenient `parseFlat` scanner just drops line by line) the
@@ -105,11 +105,11 @@ public struct HaloConfig: Sendable {
         do {
             errors = try validate(text)
         } catch {
-            Log.line("config: not strict TOML (\(error)) — the offending line is dropped; "
+            log.line("config: not strict TOML (\(error)) — the offending line is dropped; "
                      + "validating the rest")
             errors = configSpec.validate(lenientRoot(text))
         }
-        for e in errors { Log.line("config: \(e.message)") }
+        for e in errors { log.line("config: \(e.message)") }
         return errors.count
     }
 
