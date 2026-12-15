@@ -57,15 +57,16 @@ let package = Package(
         // `.upToNextMinor` off the current major, the same pin shape as the
         // rest of the family. `ConfigSchema` drives BOTH the config.toml
         // decode AND the JSON Schema emitted for taplo completion
-        // (`halo --emit-schema`); sill's ThemeKitUI churn reaches none of the
-        // products halo links. 9.1.0 is the floor because it ships
-        // `FileWatch` (sill#244), the hot-reload trigger.
+        // (`halo config --emit-schema`); sill's ThemeKitUI churn reaches none of the
+        // products halo links. 10.0.0 is the floor because it ships the
+        // grammar-table `CLIKit` (sill#246) halo's command line is declared
+        // in; `FileWatch` (sill#244), the hot-reload trigger, came in 9.1.0.
         //
         // COUPLED with swift-toml-edit below: sill >= 8.1.0 requires
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — bumping either
         // alone fails to resolve, so they move together in one commit.
         // Dependabot ignores akira-toriyama/*, so nothing else warns.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "9.1.0")),
+        .package(url: "https://github.com/akira-toriyama/sill", revision: "a61384b9662f37b9cff5dc8e1412ed8c65f0189b"),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module halo reads config with (`Toml.parseFlat`,
         // the sole call site); the module name is unchanged so `import Toml`
@@ -83,11 +84,14 @@ let package = Package(
                 .product(name: "Toml", package: "swift-toml-edit"),
                 // ConfigSchema: one declarative `Spec` drives BOTH the
                 // config.toml decode and the JSON Schema emitted for taplo
-                // completion (`halo --emit-schema`) — so the two never drift.
+                // completion (`halo config --emit-schema`) — so the two never drift.
                 .product(name: "ConfigSchema", package: "sill"),
                 // LogKit: the family's `/tmp/<app>.log` + `<APP>_DEBUG`
                 // logger, behind HaloCore's one `log`.
                 .product(name: "LogKit", package: "sill"),
+                // CLIKit: the family's command-line grammar. `HaloCLI`
+                // declares halo's one table; the executable dispatches it.
+                .product(name: "CLIKit", package: "sill"),
             ]),
         .executableTarget(
             name: "Halo",
@@ -97,6 +101,9 @@ let package = Package(
                 // FileWatch: the config-file watcher that triggers the
                 // config.toml hot-reload (BorderController).
                 .product(name: "FileWatch", package: "sill"),
+                // CLIKit: `main` dispatches `HaloCLI.grammar` and exits
+                // through `CLIKit.finish`.
+                .product(name: "CLIKit", package: "sill"),
             ]),
         // Pure-logic tests, plus the drift guard: the committed
         // config.schema.json must equal the live `configSpec.jsonSchema()`.
@@ -108,6 +115,7 @@ let package = Package(
                 "HaloCore",
                 .product(name: "Palette", package: "sill"),
                 .product(name: "ConfigSchema", package: "sill"),
+                .product(name: "CLIKit", package: "sill"),
             ]),
     ]
 )

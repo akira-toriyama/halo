@@ -1,13 +1,12 @@
 {
-  "originHash" : "078d48573553a640d9b3f86640c2812da57e985d093c240f32becc1130616dc7",
+  "originHash" : "a8d839240b13836d2233ea8904b18ac53d72f0be92faf6cee5bad27de54424df",
   "pins" : [
     {
       "identity" : "sill",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/akira-toriyama/sill",
       "state" : {
-        "revision" : "c47d1402c3db163901d374252adef62d9537fa65",
-        "version" : "9.1.0"
+        "revision" : "a61384b9662f37b9cff5dc8e1412ed8c65f0189b"
       }
     },
     {

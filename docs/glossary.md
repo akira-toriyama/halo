@@ -302,9 +302,11 @@ equally lively on a large and a small window (`Sources/HaloCore/PetOrbit.swift`,
 
 **config-driven** — halo's defining CLI decision: `~/.config/halo/config.toml` is
 the *entire* control plane, and there is no runtime control CLI. Under atelier
-Phase 3 (unifying the family's CLI grammar) halo is deliberately OUT of the
-domain-verb grammar, because inventing a control CLI would be a feature, not a
-refactor. `Sources/Halo/HaloApp.swift`, *header*.
+Phase 3 (unifying the family's CLI grammar) halo got no control verbs, because
+inventing a control CLI would be a feature, not a refactor. What command line it
+has — the one-shot `halo config --emit-schema`, help and the version — is a sill
+`CLIKit.Grammar` like every family tool's. `Sources/HaloCore/HaloCLI.swift`,
+*HaloCLI.grammar(version:)*.
 
 **hot-reload** — re-reading and re-applying the config when the file changes, no
 restart. sill's `FileWatcher` triggers it: it follows the path, so an in-place
@@ -346,11 +348,13 @@ deliberately so — a config is edited live by a human, argv is not.
 exclusion list reads the same family-wide. `Sources/HaloCore/HaloConfig.swift`,
 *globMatch(_:_:)*.
 
-**no silent fallback** — the argv policy: any argument other than
-`--emit-schema` / `--help` / `-h` exits **2**, loudly, on stderr. halo must never
-start up silently having ignored what it was told. A normal agent launch (`open
-Halo.app`, brew services, a LaunchAgent) passes empty argv, so this never blocks
-startup. `Sources/Halo/HaloApp.swift`, *HaloApp.main()*.
+**no silent fallback** — the argv policy: any argument the grammar does not
+hold (`config --emit-schema`, `--help` / `-h`, `--version` / `-V`) exits **2**,
+loudly, with one `halo: …` line on stderr that points at the help. halo must
+never start up silently having ignored what it was told. A normal agent launch
+(`open Halo.app`, brew services, a LaunchAgent) passes empty argv, so this never
+blocks startup. CLIKit enforces it; `Tests/HaloCoreTests/HaloCLITests.swift`
+pins halo's routes. `Sources/Halo/HaloApp.swift`, *HaloApp.main()*.
 
 ---
 
@@ -364,8 +368,9 @@ same name. halo needs nothing from facet and pairs with it by choice. `README.md
 
 **what sill owns** — the shared math and drawing: the effect catalog
 (`EffectSpec`), the clockless border resolve, the flash roll, `drawLinePets`, the
-colour-token grammar, `ConfigSchema`, the process logger (`LogKit`) and the
-config-file watcher (`FileWatch`). The standing direction is to EXTEND the
+colour-token grammar, `ConfigSchema`, the process logger (`LogKit`), the
+config-file watcher (`FileWatch`) and the command-line grammar (`CLIKit`). The
+standing direction is to EXTEND the
 library rather than reimplement — the north star being "never say *copy facet's
 theme* again". `CLAUDE.md`, *Shared libraries*.
 

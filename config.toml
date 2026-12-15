@@ -5,7 +5,7 @@
 # The `#:schema` line above gives editors (taplo / Even Better TOML) key
 # + value completion and inline validation. halo writes this schema next
 # to your config on launch, and it's generated from halo's own config
-# parser (`halo --emit-schema`) — so it always matches the binary.
+# parser (`halo config --emit-schema`) — so it always matches the binary.
 #
 # Edits apply LIVE — halo watches this file and hot-reloads it once the
 # save settles, no restart needed. Unknown / malformed keys keep their
