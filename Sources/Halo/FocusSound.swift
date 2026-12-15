@@ -38,7 +38,7 @@ final class FocusSound {
                 : NSSound(contentsOfFile: expanded, byReference: false)
             loadedPath = expanded
             if !expanded.isEmpty && sound == nil {
-                Log.line("sound file not loadable (ignored): \(expanded)")
+                log.line("sound file not loadable (ignored): \(expanded)")
             }
         }
         sound?.volume = Float(max(0, min(1, volume)))

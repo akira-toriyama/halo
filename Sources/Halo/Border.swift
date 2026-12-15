@@ -137,20 +137,20 @@ final class BorderController {
         let m = Self.configMtime()
         guard m != lastConfigMtime else { return }
         lastConfigMtime = m
-        Log.line("config changed → hot-reload")
+        log.line("config changed → hot-reload")
         applyConfig(HaloConfig.load())
         // If shake was just turned on but Accessibility isn't granted,
         // fire() would silently no-op — say so (grant takes effect live,
         // no restart, since fire() re-checks trust each time).
         if cfg.shake && !WindowShake.trusted {
-            Log.line("shake is on but Accessibility isn't granted — enable halo in "
+            log.line("shake is on but Accessibility isn't granted — enable halo in "
                 + "System Settings → Privacy & Security → Accessibility (no restart needed)")
         }
     }
 
     /// A window-server event arrived (fired on the main thread).
     func onEvent(_ event: UInt32) {
-        if event != WindowServerEvents.MOVE { Log.debug("evt-\(event)") }
+        if event != WindowServerEvents.MOVE { log.debug("evt-\(event)") }
         update(trigger: "event-\(event)", resubscribe: event == WindowServerEvents.FRONT)
         // 1508 (app-switch) / 808 (same-app window-switch) fire BEFORE the
         // window server's z-order settles, so the immediate re-resolve reads
@@ -178,7 +178,7 @@ final class BorderController {
         let t0 = ProcessInfo.processInfo.systemUptime
         let info = windowInfo()
         let resolveMs = (ProcessInfo.processInfo.systemUptime - t0) * 1000
-        if trigger == "poll" { Log.debug(String(format: "resolve %.2fms (%d windows)", resolveMs, info.count)) }
+        if trigger == "poll" { log.debug(String(format: "resolve %.2fms (%d windows)", resolveMs, info.count)) }
 
         if resubscribe {
             events.requestWindows(info.map(\.id))
@@ -194,7 +194,7 @@ final class BorderController {
         ring.needsDisplay = true
         if wid != lastWID {
             lastWID = wid
-            Log.debug(String(format: "focus → wid=%u via %@ (resolve %.2fms)", wid, trigger, resolveMs))
+            log.debug(String(format: "focus → wid=%u via %@ (resolve %.2fms)", wid, trigger, resolveMs))
             fx.flash()
             syncRedraw()
             // Gate the shake + sound on didFirstResolve (set once, never

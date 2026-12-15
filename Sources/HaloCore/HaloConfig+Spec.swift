@@ -149,7 +149,7 @@ private func clampLogged(_ key: String, _ raw: Double, min lo: Double?, max hi: 
         case let (nil, hi?): range = "..\(hi)"
         case (nil, nil):     range = ""
         }
-        Log.line("config: \(key) = \(raw) clamped to \(v) (allowed \(range))")
+        log.line("config: \(key) = \(raw) clamped to \(v) (allowed \(range))")
     }
     return v
 }
@@ -278,7 +278,7 @@ private extension ConfigSchema.Field where Root == HaloConfig {
                       .filter { !$0.isEmpty }
                   let unknown = tokens.filter { !canonicalLinePetNames.contains($0) }
                   if !unknown.isEmpty {
-                      Log.line("config: line-pets contains unrecognised "
+                      log.line("config: line-pets contains unrecognised "
                                + "entry \(unknown.joined(separator: ", ")) — dropped "
                                + "(valid: \(canonicalLinePetNames.sorted().joined(separator: ", ")))")
                   }

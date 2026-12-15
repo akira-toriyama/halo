@@ -15,8 +15,9 @@
 //
 //   HaloCore   pure logic: config decode + schema (ConfigSchema), the
 //              focus resolve over window snapshots, overlay ↔ ring
-//              geometry, the shake curve, pet orbit speed, Log. No
-//              AppKit, no SkyLight, no AX. Fully testable.
+//              geometry, the shake curve, pet orbit speed, the process
+//              `log` (sill LogKit). No AppKit, no SkyLight, no AX. Fully
+//              testable.
 //
 //   Halo       executable: @main, the private-SkyLight event seam, the
 //              overlay window + ring view, BorderFX (NSColor
@@ -83,6 +84,9 @@ let package = Package(
                 // config.toml decode and the JSON Schema emitted for taplo
                 // completion (`halo --emit-schema`) — so the two never drift.
                 .product(name: "ConfigSchema", package: "sill"),
+                // LogKit: the family's `/tmp/<app>.log` + `<APP>_DEBUG`
+                // logger, behind HaloCore's one `log`.
+                .product(name: "LogKit", package: "sill"),
             ]),
         .executableTarget(
             name: "Halo",

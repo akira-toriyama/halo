@@ -363,7 +363,8 @@ same name. halo needs nothing from facet and pairs with it by choice. `README.md
 
 **what sill owns** — the shared math and drawing: the effect catalog
 (`EffectSpec`), the clockless border resolve, the flash roll, `drawLinePets`, the
-colour-token grammar, and `ConfigSchema`. The standing direction is to EXTEND the
+colour-token grammar, `ConfigSchema` and the process logger (`LogKit`). The
+standing direction is to EXTEND the
 library rather than reimplement — the north star being "never say *copy facet's
 theme* again". `CLAUDE.md`, *Shared libraries*.
 
@@ -373,7 +374,7 @@ surface. Everything here is app-side by necessity, not by preference.
 
 **Core vs App** — the two modules. `HaloCore` is pure: the config decode and
 schema, the resolve over snapshots, the overlay ↔ ring geometry, the shake
-curve, the pet orbit speed, and `Log` — nothing that imports AppKit, SkyLight
+curve, the pet orbit speed, and the process `log` — nothing that imports AppKit, SkyLight
 or AX, so all of it runs under `Tests/HaloCoreTests` with no window server.
 `Halo` is the executable: the event seam, the overlay window, `BorderFX`'s
 `NSColor` materialization, the AX shake, the sound. The test is the placement

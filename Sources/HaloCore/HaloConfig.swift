@@ -92,7 +92,7 @@ public struct HaloConfig: Sendable {
     }
 
     /// Load-path validate (the family shape — facet / wand / perch): each
-    /// violation becomes one `config: …` line via `Log.line`; nothing is
+    /// violation becomes one `config: …` line via `log.line`; nothing is
     /// rejected. When the strict `Toml.parse` refuses the file (an unquoted
     /// string, a line without `=`, a datetime — the classic typos, which
     /// the lenient `parseFlat` scanner just drops line by line) the
@@ -105,11 +105,11 @@ public struct HaloConfig: Sendable {
         do {
             errors = try validate(text)
         } catch {
-            Log.line("config: not strict TOML (\(error)) — the offending line is dropped; "
+            log.line("config: not strict TOML (\(error)) — the offending line is dropped; "
                      + "validating the rest")
             errors = configSpec.validate(lenientRoot(text))
         }
-        for e in errors { Log.line("config: \(e.message)") }
+        for e in errors { log.line("config: \(e.message)") }
         return errors.count
     }
 
