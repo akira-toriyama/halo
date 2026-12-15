@@ -34,10 +34,11 @@ module → target wiring is authoritative in [Package.swift](Package.swift).
 
 - **[sill](https://github.com/akira-toriyama/sill)** — the shared theming / CLI
   foundation (design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)).
-  `HaloCore` uses `Palette` (the pure color / effect-name / pet vocabulary)
-  and `ConfigSchema` (the decode + the taplo schema behind `--emit-schema`);
+  `HaloCore` uses `Palette` (the pure color / effect-name / pet vocabulary),
+  `ConfigSchema` (the decode + the taplo schema behind `--emit-schema`) and
+  `LogKit` (the process `log`: /tmp/halo.log, switched by `HALO_DEBUG`);
   the `Halo` executable adds `Effects` (border resolve, pets drawing, the
-  `NSColor` bridge).
+  `NSColor` bridge) and `FileWatch` (the config.toml hot-reload trigger).
 
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — the
   family's one TOML implementation (the `Toml` module, a Swift port of
