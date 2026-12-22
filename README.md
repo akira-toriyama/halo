@@ -123,4 +123,5 @@ the AX-based approaches feel a beat late. See
 `Sources/Halo/WindowServerEvents.swift`.
 
 [docs/capabilities.md](docs/capabilities.md) lists every behaviour of halo and
-the test that holds it. [docs/glossary.md](docs/glossary.md) defines the terms.
+the test, if there is one, that holds it. [docs/glossary.md](docs/glossary.md)
+defines the terms.

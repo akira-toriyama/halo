@@ -25,7 +25,7 @@ Terms follow [glossary.md](glossary.md).
 
 | Capability | Notes | Held by |
 |---|---|---|
-| The ring is on the frontmost normal window (layer 0) of any app but halo | read from the window list's front-to-back order | `FocusResolverTests` |
+| The ring is on the frontmost normal window (layer 0) of any app but halo | read from the window list's front-to-back order | `FocusResolverTests`, `halo-hug` |
 | A window smaller than `min-size` on either axis is skipped | the next window in the order gets the ring | `FocusResolverTests` |
 | A window of an app that matches `[exclude].apps` is skipped | `*` / `?` globs on the bundle id, case-insensitive, anchored | `FocusResolverTests`, `GlobMatchTests`, `halo-hug` |
 | No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | nothing |
@@ -37,7 +37,7 @@ Terms follow [glossary.md](glossary.md).
 
 | Capability | Notes | Held by |
 |---|---|---|
-| A rounded stroke `pad` points outside the window edge | the centre of the stroke is on that line at any width; circular corners of radius `corner-radius` | `RingGeometryTests` |
+| A rounded stroke `pad` points outside the window edge | the centre of the stroke is on that line at any width; circular corners of radius `corner-radius` | `RingGeometryTests` checks the line; nothing checks the corners |
 | `effect` colours the stroke: 16 effects, `random`, `off` | `random` picks one effect each time the config is applied, at launch and on every hot reload | nothing |
 | `effect = "off"` draws the stroke in `color` | the alpha of a `#rrggbbaa` colour is drawn | nothing |
 | `glow` puts a soft shadow in the stroke's colour under it | for every effect and for `off`; blur radius `max(6, 4 × width)` | nothing |
@@ -82,7 +82,8 @@ Terms follow [glossary.md](glossary.md).
 
 halo has no keyboard shortcut, no menu, no menu bar item and no window of its own
 to click. The config file is the only control. The one input that it reads is the
-left mouse button: the shake waits for the end of a click or a drag (section 4).
+mouse: the shake waits for the end of a click or a drag, and stops when a button
+goes down (section 4).
 
 ## 7. Command line
 
@@ -124,10 +125,11 @@ halo reads `~/.config/halo/config.toml`. The template is
 
 | Capability | Notes | Held by |
 |---|---|---|
-| Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces | `halo-hug` |
-| A wrong key or value never stops halo | an unknown key and a wrong type keep the default, a number out of range is clamped, and a line that is not TOML is dropped | `ConfigDecodeTests`, `ConfigValidateTests` |
-| Each of those problems is one `config: …` line in the log | | `ConfigValidateTests` |
-| No config file, or an empty one: every default | the test covers the empty one | `ConfigDecodeTests` |
+| Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug` |
+| A wrong key or value never stops halo | an unknown key or effect, a wrong type and a colour that does not parse keep the default; a number out of range is clamped; an unknown pet and a line that is not TOML are dropped | `ConfigDecodeTests`, `ConfigValidateTests`; nothing checks a wrong type |
+| The log reports those problems in `config: …` lines | an unknown pet and a number out of range are each reported twice, and only the first line that is not TOML is named. Nothing is logged for an unknown table, a key above the first table header, or a colour that does not parse. Seen on 2026-12-22 by calling `HaloConfig.warnSchemaViolations` and `HaloConfig.parse` | `ConfigValidateTests` counts the violations; nothing checks the lines |
+| `effect` and `line-pets` accept a name in any case | the log still reports a name that is not in lower case (seen in the same run) | `ConfigDecodeTests` |
+| No config file, or one with no known key: every default | | `ConfigDecodeTests` checks the second |
 
 Known drift at this baseline: the README and the comments of `config.toml` list 8
 values for `effect`, and the schema accepts 18.
@@ -136,10 +138,10 @@ values for `effect`, and the schema accepts 18.
 
 | Capability | Notes | Held by |
 |---|---|---|
-| Log at `/tmp/halo.log` | `HALO_DEBUG` adds the debug lines and copies the log to stderr | `halo-hug` reads it |
+| Log at `/tmp/halo.log` | `HALO_DEBUG` adds the debug lines and copies the log to stderr | `halo-hug` reads the copy on stderr; nothing reads the file |
 | The schema is written to `~/.config/halo/config.schema.json` at launch | only when its content differs | nothing |
 | The ring, the flash, the sound and the pets need no permission | they read the window list and draw in halo's own window | nothing |
-| The shake needs Accessibility | asked for at launch when `shake = true`; a hot reload that turns the shake on without the grant logs a line; a grant takes effect without a restart | nothing |
+| The shake needs Accessibility | asked for at launch when `shake = true`; a hot reload with the shake on and no grant logs a line; a grant takes effect without a restart | nothing |
 | halo exits when the window-server events are unavailable | with a line in the log | nothing |
 
 ## 10. Distribution
