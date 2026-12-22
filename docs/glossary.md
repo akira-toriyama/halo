@@ -372,7 +372,7 @@ colour-token grammar, `ConfigSchema`, the process logger (`LogKit`), the
 config-file watcher (`FileWatch`) and the command-line grammar (`CLIKit`). The
 standing direction is to EXTEND the
 library rather than reimplement — the north star being "never say *copy facet's
-theme* again". `CLAUDE.md`, *Shared libraries*.
+theme* again". `CLAUDE.md`, *共有ライブラリ（atelier）*.
 
 **what halo owns** — the window-event seam, the overlay and its geometry, the
 resolve, the three feedback modalities, the redraw cadence, and the config
