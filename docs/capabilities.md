@@ -1,0 +1,170 @@
+# halo — capability table (the sill-migration baseline)
+
+What halo can do before its drawing moves onto sill, so every migration step has
+a fixed thing to be measured against. The rule it serves: **a migration never
+removes a capability.** A row leaves this table only by an explicit decision of
+the maintainer, recorded on the row itself (what was decided, when, and why).
+
+- **Measured at:** halo `main` `59b6a84` (release `v5.0.0`, a sill pin bump, and
+  CI and docs commits), sill pinned at `10.4.0`.
+- **How:** read from the source, the tests, `config.schema.json`, `package.sh`
+  and the Homebrew formula. **No row was exercised on a Mac for this document**,
+  except where the row says so. A row that a task proves wrong is corrected in
+  that task's pull request.
+- **Who reads it:** the task that replaces a part copies the rows of that part
+  into its acceptance list. It ports the behaviour into tests before it deletes
+  the old implementation, and checks the rows again on the VM gate.
+
+The "Held by" column names what fails today when the row breaks: a test class
+under `Tests/HaloCoreTests`, or `halo-hug`, the driver of capsule's `halo`
+profile. "nothing" means that only a person looking at the screen would notice.
+
+Terms follow [glossary.md](glossary.md).
+
+## 1. Which window gets the ring
+
+| Capability | Notes | Held by |
+|---|---|---|
+| The ring is on the frontmost normal window (layer 0) of any app but halo | read from the window list's front-to-back order | `FocusResolverTests`, `halo-hug` |
+| A window smaller than `min-size` on either axis is skipped | the next window in the order gets the ring | `FocusResolverTests` |
+| A window of an app that matches `[exclude].apps` is skipped | `*` / `?` globs on the bundle id, case-insensitive, anchored | `FocusResolverTests`, `GlobMatchTests`, `halo-hug` |
+| No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | nothing |
+| The ring follows a window that moves or resizes | on every MOVE / RESIZE event of the window server | `halo-hug` checks a window at rest only |
+| The ring moves to the new window on an app switch and on a window switch inside one app | FRONT and REORDER events, each resolved again after 16, 40 and 80 ms | nothing |
+| A window opened after launch is followed too | a 0.4 s poll subscribes the windows on screen again and re-hugs | nothing |
+
+## 2. The ring
+
+| Capability | Notes | Held by |
+|---|---|---|
+| A rounded stroke `pad` points outside the window edge | the centre of the stroke is on that line at any width; circular corners of radius `corner-radius` | `RingGeometryTests` checks the line; nothing checks the corners |
+| `effect` colours the stroke: 16 effects, `random`, `off` | `random` picks one effect each time the config is applied, at launch and on every hot reload | nothing |
+| `effect = "off"` draws the stroke in `color` | the alpha of a `#rrggbbaa` colour is drawn | nothing |
+| `glow` puts a soft shadow in the stroke's colour under it | for every effect and for `off`; blur radius `max(6, 4 × width)` | nothing |
+| `rainbow` rotates its hue; `cycle-colors` loops another effect through its flash palette | one turn per `color-cycle-ms` | nothing |
+| The width breathes between `min-width` and `max-width` | only with both set, `max-width` the larger, and an effect on; same period as the colour | nothing |
+| `width = 0` draws a hairline | AppKit's rule for a zero line width; seen in an offscreen render on 2026-12-22 | nothing |
+| A ring at rest repaints only with the 0.4 s poll | the 30 Hz redraw timer runs only during a flash, a colour cycle, breathing, or with pets. The default config is at rest between focus changes | nothing |
+| The ring keeps moving under the Reduce Motion setting of macOS | halo does not read that setting | nothing |
+
+## 3. The overlay window
+
+| Capability | Notes | Held by |
+|---|---|---|
+| The overlay is the hugged window grown by 24 pt on every side | room for the glow and the pets; `RingGeometry.glowPad` | `RingGeometryTests`, `halo-hug` |
+| Clicks pass through to the window underneath | `ignoresMouseEvents` | nothing |
+| It never takes focus, and halo is never the active app | borderless window, `.accessory` app, no Dock icon | nothing |
+| It floats above normal windows | level `.floating` | nothing |
+| It stays on its own desktop and slides away with it | `.stationary`, `.ignoresCycle`, `.fullScreenAuxiliary`, and not `.canJoinAllSpaces` | nothing |
+| It is ordered in once, when it appears | a move only sets its frame, so it is not raised above other floating windows again | nothing |
+| It works on every display | window-server coordinates are flipped against the primary display's height | `RingGeometryTests` checks the flip |
+
+## 4. Feedback on a focus change
+
+| Capability | Notes | Held by |
+|---|---|---|
+| Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"` | nothing |
+| Shake: the focused window swings left and right and returns to its exact origin | position only, `shake-amplitude` points, `shake-duration-ms`; not at launch | `ShakeCurveTests` checks the curve |
+| The shake picks the ringed window among the app's windows | falls back to the app's focused window; does nothing for a window that Accessibility cannot move | nothing |
+| A focus change by click shakes on release; one that becomes a drag does not shake | the drag threshold is 6 pt of pointer travel | nothing |
+| A shake stops when a mouse button goes down, or when the next one starts | the window goes back to its origin first | nothing |
+| Sound: plays the file at `sound` at `sound-volume` | `~` is expanded; a new cue restarts the running one; not at launch; a file that does not load is logged and ignored | nothing |
+
+## 5. Line pets
+
+| Capability | Notes | Held by |
+|---|---|---|
+| `chomp` and `ghost` walk the ring, the first one listed in front | a pet may be listed twice; they trail each other by 24 pt × `pet-scale` | nothing |
+| One lap takes `pet-lap-seconds` at any window size | speed is derived again from the ring's size on every repaint | `PetOrbitTests` |
+| The pets are drawn over the stroke, without its glow | their colours do not follow the effect | nothing |
+
+## 6. Input
+
+halo has no keyboard shortcut, no menu, no menu bar item and no window of its own
+to click. The config file is the only control. The one input that it reads is the
+mouse: the shake waits for the end of a click or a drag, and stops when a button
+goes down (section 4).
+
+## 7. Command line
+
+| Command | What it does | Held by |
+|---|---|---|
+| `halo` | runs the agent | `HaloCLITests` |
+| `halo config --emit-schema` | prints the JSON Schema of `config.toml` | `HaloCLITests`, `ConfigSchemaDriftTests` |
+| `halo --help`, `-h`, `halo config --help` | prints the help | `HaloCLITests` |
+| `halo --version`, `-V` | prints the version stamped in `Halo.app`, or `(development build)` for a bare binary | `HaloCLITests`, the formula's test |
+| anything else | exits 2 with one `halo: …` line on stderr | `HaloCLITests` |
+
+## 8. Configuration keys
+
+halo reads `~/.config/halo/config.toml`. The template is
+[`config.toml`](../config.toml) and the schema is
+[`config.schema.json`](../config.schema.json).
+
+| Table | Key | Domain | Default |
+|---|---|---|---|
+| `[border]` | `effect` | 16 effects + `random` + `off` | `neon` |
+| `[border]` | `glow` | bool | `true` |
+| `[border]` | `width` | ≥ 0 pt | `3` |
+| `[border]` | `color` | colour name, `#rgb`, `#rrggbb`, `#rrggbbaa` | `#39C5C8` |
+| `[border]` | `color-cycle-ms` | ≥ 100; the drawing uses at least 1000 | `6000` |
+| `[border]` | `cycle-colors` | bool | `false` |
+| `[border]` | `min-width`, `max-width` | points | — |
+| `[border]` | `corner-radius` | ≥ 0 pt | `10` |
+| `[border]` | `pad` | ≥ 0 pt | `4` |
+| `[border]` | `min-size` | ≥ 0 pt | `80` |
+| `[exclude]` | `apps` | array of bundle-id globs | `[]` |
+| `[shake]` | `shake` | bool | `true` |
+| `[shake]` | `shake-amplitude` | ≥ 0 pt | `10` |
+| `[shake]` | `shake-duration-ms` | ≥ 1 | `250` |
+| `[sound]` | `sound` | path; empty = off | `""` |
+| `[sound]` | `sound-volume` | 0–1 | `0.3` |
+| `[pets]` | `line-pets` | array of `chomp` / `ghost` | `[]` |
+| `[pets]` | `pet-scale` | ≥ 0.1 | `1.5` |
+| `[pets]` | `pet-lap-seconds` | ≥ 0.5 | `8` |
+
+| Capability | Notes | Held by |
+|---|---|---|
+| Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug` |
+| A wrong key or value never stops halo | an unknown key or effect, a wrong type and a colour that does not parse keep the default (a fraction in `color-cycle-ms` is reported as a wrong type, but used); a number out of range is clamped; an unknown pet and a line that is not TOML are dropped | `ConfigDecodeTests`, `ConfigValidateTests`; nothing checks a wrong type |
+| The log reports those problems in `config: …` lines | an unknown pet and a number out of range are each reported twice, and of several lines that are not TOML only one is named, not always the first. Nothing is logged for an unknown table, a key above the first table header, or a colour that does not parse. Seen on 2026-12-22 by calling `HaloConfig.warnSchemaViolations` and `HaloConfig.parse` | `ConfigValidateTests` counts the violations; nothing checks the lines |
+| `effect` and `line-pets` accept a name in any case | the log still reports a name that is not in lower case (seen in the same run) | `ConfigDecodeTests` |
+| No config file, or one with no known key: every default | | `ConfigDecodeTests` checks the second |
+
+Known drift at this baseline: the README and the comments of `config.toml` list 8
+values for `effect`, and the schema accepts 18.
+
+## 9. Files and permissions
+
+| Capability | Notes | Held by |
+|---|---|---|
+| Log at `/tmp/halo.log` | `HALO_DEBUG` adds the debug lines and copies the log to stderr | `halo-hug` reads the copy on stderr; nothing reads the file |
+| The schema is written to `~/.config/halo/config.schema.json` at launch | only when its content differs | nothing |
+| The ring, the flash, the sound and the pets need no permission | they read the window list and draw in halo's own window | nothing |
+| The shake needs Accessibility | asked for at launch when `shake = true`; a hot reload with the shake on and no grant logs a line; a grant takes effect without a restart | nothing |
+| halo exits when the window-server events are unavailable | with a line in the log | nothing |
+
+## 10. Distribution
+
+| Route | Built by | What the user gets |
+|---|---|---|
+| Homebrew | `Formula/halo.rb` of `akira-toriyama/homebrew-tap` builds the release tarball with its own install steps. It does not run `package.sh` | `Halo.app` in the keg, with the version stamped and an ad-hoc signature; no `halo` on `PATH` |
+| Prebuilt `Halo.zip` | the release workflow runs `package.sh` with `RELEASE_TAG` and zips the app | an ad-hoc signature, not notarized |
+| Local build | `./package.sh`; `./run.sh` also relaunches it with `HALO_DEBUG` on | signed with `$CODESIGN_ID` or `.signing-id`, else ad-hoc |
+
+No route ships a SwiftPM resource bundle, because no target that halo links
+carries resources. The formula and `package.sh` are two separate build paths, so
+every check of "the release works" has to run against both.
+
+## 11. AppKit inventory (where each class goes)
+
+The AppKit classes and windows in `Sources/Halo` at this baseline, and the task on
+the board ([projects](https://github.com/akira-toriyama/projects)) that moves each.
+
+| What | File | Role | Goes to | Task |
+|---|---|---|---|---|
+| `RingView` | `Border.swift` | `NSView` with `draw(_:)`: stroke, glow, pets | sill `AnimatedBorderView` and `LinePetsView` | t-y6x5 |
+| the overlay `NSWindow` | `Border.swift` | borderless click-through window | sill `OverlayShell` | t-y6x5 |
+| `BorderFX`, the 30 Hz redraw timer | `BorderFX.swift`, `Border.swift` | colour, width and flash state; repaint cadence | deleted: the sill views own their clock | t-y6x5 |
+| `HaloDelegate` | `HaloApp.swift` | `NSApplicationDelegate`, no drawing | stays | — |
+| `WindowShake`, `FocusSound` | their own files | Accessibility writes, `NSSound` playback; no drawing | stay | — |
