@@ -4,30 +4,28 @@ import Effects      // sill: drawLinePets / LinePet / NSColor(HexColor)
 import FileWatch    // sill: FileWatcher — the config.toml hot-reload trigger
 import HaloCore
 
-// The ring overlay + its driver.
+// The ring overlay + the app side of its driver.
 //
-// BorderController resolves the frontmost third-party window (front-to-back
-// z-order from CGWindowList, skipping halo's own + excluded apps + tiny
-// popups), hugs it with a transparent click-through overlay, and flashes
-// on focus change. Driven by WindowServerEvents: each MOVE/RESIZE re-hugs
-// (smooth follow during a drag), each FRONT/REORDER re-resolves the focused
-// window. The ring's look (color / width / glow / cycle / flash) is owned
+// `HaloCore.RingDriver` decides what the ring does (which window, when to
+// flash / sound / shake); BorderController performs it: a transparent
+// click-through overlay hugs the window, and fx / focusSound / shake give the
+// feedback. The ring's look (color / width / glow / cycle / flash) is owned
 // by BorderFX — halo's local animator over sill's shared effect catalog
 // (`Effects.EffectSpec`). The overlay ↔ ring arithmetic is
-// `HaloCore.RingGeometry`; the pick itself is `HaloCore.FocusResolver`.
+// `HaloCore.RingGeometry`.
 //
 // BorderController is the ONE owner of the config: it loads it, hot-reloads
 // it when sill's `FileWatcher` reports a change to config.toml, and hands
-// every tunable to fx / shake / ring / sound through `applyConfig`.
+// every tunable to driver / fx / shake / ring / sound through `applyConfig`.
 //
-// @MainActor: every entry point (events, timers, the settle re-resolves)
-// arrives on the main run loop; the timer / dispatch closures re-enter via
+// @MainActor: every entry point (the driver, the timers) arrives on the main
+// run loop; the timer / dispatch closures re-enter via
 // `MainActor.assumeIsolated`, the family's pattern (facet's BorderFX).
 
 @MainActor
 final class BorderController {
     private var cfg: HaloConfig
-    private let events: WindowServerEvents
+    private let driver: RingDriver
     private var safetyNet: Timer?
     private let overlay = NSWindow(contentRect: .zero, styleMask: [.borderless],
                                    backing: .buffered, defer: true)
@@ -35,9 +33,6 @@ final class BorderController {
     private let shake = WindowShake()
     private let focusSound = FocusSound()
     private let ring: RingView
-    private let selfPID = ProcessInfo.processInfo.processIdentifier
-    private var lastWID: UInt32 = 0
-    private var didFirstResolve = false
     /// Watches config.toml for the hot-reload. Armed at the end of `init`,
     /// right after the launch load, so a save made from then on is not
     /// missed; it lives as long as the controller (releasing it stops it).
@@ -51,10 +46,17 @@ final class BorderController {
     /// The config as last applied (launch or hot-reload).
     var config: HaloConfig { cfg }
 
-    init(events: WindowServerEvents) {
+    init(events: any WindowEventSource, windows: any WindowSource) {
         let config = HaloConfig.load()
         self.cfg = config
-        self.events = events
+        self.driver = RingDriver(
+            config: config, events: events, windows: windows,
+            selfPID: ProcessInfo.processInfo.processIdentifier,
+            schedule: { ms, body in
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) {
+                    MainActor.assumeIsolated(body)
+                }
+            })
         self.ring = RingView(config: config, fx: fx)
         overlay.isOpaque = false
         overlay.backgroundColor = .clear
@@ -64,6 +66,7 @@ final class BorderController {
         overlay.collectionBehavior = [.stationary, .ignoresCycle, .fullScreenAuxiliary]  // desktop-local (rides the Space slide)
         overlay.contentView = ring
 
+        driver.perform = { [weak self] in self?.perform($0) }
         applyConfig(config)
 
         // FileWatcher follows the PATH: an in-place write, an editor's atomic
@@ -82,24 +85,22 @@ final class BorderController {
         configWatcher = watcher
     }
 
-    /// First resolve + the safety net (yabai-style): periodically
-    /// re-subscribe the on-screen set + re-hug, so windows opened after
-    /// launch start emitting MOVE/RESIZE and a missed event can't leave the
-    /// ring stale. The live, smooth tracking still comes from the ~5ms
-    /// events.
+    /// First resolve + the safety-net timer (yabai-style). The live, smooth
+    /// tracking comes from the ~5ms events, not from this.
     func start() {
-        poll()
+        driver.poll()
         let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.poll() }
+            MainActor.assumeIsolated { self?.driver.poll() }
         }
         RunLoop.main.add(timer, forMode: .common)
         safetyNet = timer
     }
 
-    /// (Re)apply a config to fx / shake / ring. One path for both launch
-    /// and hot-reload, so every tunable lands the same way.
+    /// (Re)apply a config to driver / fx / shake / ring / sound. One path for
+    /// both launch and hot-reload, so every tunable lands the same way.
     private func applyConfig(_ c: HaloConfig) {
         cfg = c
+        driver.config = c
         ring.cfg = c
         shake.amplitude = c.shakeAmplitude
         shake.durationMs = c.shakeDurationMs
@@ -156,88 +157,23 @@ final class BorderController {
         }
     }
 
-    /// A window-server event arrived (fired on the main thread).
-    func onEvent(_ event: UInt32) {
-        if event != WindowServerEvents.MOVE { log.debug("evt-\(event)") }
-        update(trigger: "event-\(event)", resubscribe: event == WindowServerEvents.FRONT)
-        // 1508 (app-switch) / 808 (same-app window-switch) fire BEFORE the
-        // window server's z-order settles, so the immediate re-resolve reads
-        // the OLD front and misses (then the 0.4s poll catches it — late).
-        // Re-resolve a few times as it commits; the first that sees the new
-        // front logs + flashes. (JankyBorders defers ~50ms for this.)
-        if event == WindowServerEvents.FRONT || event == WindowServerEvents.REORDER {
-            for ms in [16, 40, 80] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + Double(ms) / 1000) { [weak self] in
-                    MainActor.assumeIsolated {
-                        self?.update(trigger: "event-\(event)+\(ms)ms", resubscribe: false)
-                    }
-                }
-            }
-        }
-    }
-
-    /// Periodic safety-net pass: re-subscribe the on-screen set + re-hug.
-    func poll() { update(trigger: "poll", resubscribe: true) }
-
-    /// One pass over a SINGLE window-server snapshot — drives both the
-    /// per-window (re)subscription AND the focused-window resolve.
-    private func update(trigger: String, resubscribe: Bool) {
-        let t0 = ProcessInfo.processInfo.systemUptime
-        let info = windowInfo()
-        let resolveMs = (ProcessInfo.processInfo.systemUptime - t0) * 1000
-        if trigger == "poll" { log.debug(String(format: "resolve %.2fms (%d windows)", resolveMs, info.count)) }
-
-        if resubscribe {
-            events.requestWindows(info.map(\.id))
-        }
-        guard let front = FocusResolver.focused(in: info, selfPID: selfPID, minSize: cfg.minSize,
-                                                isExcluded: isExcluded)
-        else { overlay.orderOut(nil); lastWID = 0; return }
-        let (wid, pid) = (front.id, front.ownerPID)
-        let screenH = NSScreen.screens.first?.frame.height ?? 0      // CG (y-down) → Cocoa (y-up)
-        overlay.setFrame(RingGeometry.overlayFrame(hugging: front.bounds, screenHeight: screenH),
-                         display: true)
-        if !overlay.isVisible { overlay.orderFrontRegardless() }
-        ring.needsDisplay = true
-        if wid != lastWID {
-            lastWID = wid
-            log.debug(String(format: "focus → wid=%u via %@ (resolve %.2fms)", wid, trigger, resolveMs))
+    private func perform(_ action: RingAction) {
+        switch action {
+        case .hide:
+            overlay.orderOut(nil)
+        case .hug(let bounds):
+            let screenH = NSScreen.screens.first?.frame.height ?? 0      // CG (y-down) → Cocoa (y-up)
+            overlay.setFrame(RingGeometry.overlayFrame(hugging: bounds, screenHeight: screenH),
+                             display: true)
+            if !overlay.isVisible { overlay.orderFrontRegardless() }
+            ring.needsDisplay = true
+        case .flash:
             fx.flash()
             syncRedraw()
-            // Gate the shake + sound on didFirstResolve (set once, never
-            // reset) — NOT on lastWID, which the no-focus branch above resets
-            // to 0; that would suppress them after any transient defocus.
-            // didFirstResolve also keeps both off the launch resolve (halo
-            // just started — you didn't change focus).
-            if didFirstResolve { focusSound.play() }
-            if cfg.shake && didFirstResolve { shake.fire(pid: pid_t(pid), wid: wid) }
-        }
-        didFirstResolve = true
-    }
-
-    /// `[exclude].apps` check for a candidate's pid. Resolves the bundle
-    /// id lazily — only when an exclusion is configured — so the common
-    /// empty case never touches NSRunningApplication.
-    private func isExcluded(pid: Int32) -> Bool {
-        guard !cfg.excludedApps.isEmpty else { return false }
-        let bid = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? ""
-        return cfg.isExcluded(bundleID: bid)
-    }
-
-    /// On-screen, layer-0 (normal) windows, front-to-back, as the pure
-    /// snapshot `FocusResolver` reads. Rows missing an id / pid / bounds
-    /// are dropped here (they can't be hugged anyway).
-    private func windowInfo() -> [WindowSnapshot] {
-        let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        guard let raw = CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]] else { return [] }
-        return raw.compactMap { d in
-            guard (d[kCGWindowLayer as String] as? Int ?? 0) == 0,
-                  let pid = d[kCGWindowOwnerPID as String] as? Int32,
-                  let wid = d[kCGWindowNumber as String] as? UInt32,
-                  let b = d[kCGWindowBounds as String] as? [String: CGFloat],
-                  let x = b["X"], let y = b["Y"], let w = b["Width"], let h = b["Height"]
-            else { return nil }
-            return WindowSnapshot(id: wid, ownerPID: pid, bounds: CGRect(x: x, y: y, width: w, height: h))
+        case .sound:
+            focusSound.play()
+        case .shake(let pid, let windowID):
+            shake.fire(pid: pid, wid: windowID)
         }
     }
 }

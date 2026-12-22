@@ -39,7 +39,7 @@ public struct HaloConfig: Sendable {
 
     /// True when `bundleID` matches an `[exclude].apps` glob. The app
     /// resolves pid → bundle id (an `NSRunningApplication` lookup) and
-    /// only when an exclusion is configured — see `BorderController`.
+    /// only when an exclusion is configured — see `RingDriver`.
     public func isExcluded(bundleID: String) -> Bool {
         excludedApps.contains { globMatch($0, bundleID) }
     }

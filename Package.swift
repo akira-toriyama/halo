@@ -14,18 +14,18 @@
 // on the main run loop, and the compiler now holds that line.
 //
 //   HaloCore   pure logic: config decode + schema (ConfigSchema), the
-//              focus resolve over window snapshots, overlay ↔ ring
-//              geometry, the shake curve, pet orbit speed, the process
-//              `log` (sill LogKit). No AppKit, no SkyLight, no AX. Fully
-//              testable.
+//              focus resolve over window snapshots, the driver that turns
+//              window events into ring actions, overlay ↔ ring geometry,
+//              the shake curve, pet orbit speed, the process `log` (sill
+//              LogKit). No AppKit, no SkyLight, no AX. Fully testable.
 //
 //   Halo       executable: @main, the private-SkyLight event seam, the
-//              overlay window + ring view, BorderFX (NSColor
-//              materialization over sill's clockless resolve), the AX
-//              focus-shake, the focus-sound, the config.toml hot-reload
+//              window-list read, the overlay window + ring view, BorderFX
+//              (NSColor materialization over sill's clockless resolve), the
+//              AX focus-shake, the focus-sound, the config.toml hot-reload
 //              (sill FileWatch). The ONLY module that imports AppKit.
 //
-// Tests live under Tests/HaloCoreTests.
+// Tests live under Tests/HaloCoreTests and Tests/HaloTests.
 
 import PackageDescription
 
@@ -117,5 +117,7 @@ let package = Package(
                 .product(name: "ConfigSchema", package: "sill"),
                 .product(name: "CLIKit", package: "sill"),
             ]),
+        // The app-side logic that needs AppKit types but no window server.
+        .testTarget(name: "HaloTests", dependencies: ["Halo"]),
     ]
 )
