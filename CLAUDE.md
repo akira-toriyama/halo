@@ -8,6 +8,11 @@
 [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
 に従う（翻訳を保存しない。真実はコードと CLI にあり、文書はそれを指す）。
 
+## ビルドとテスト
+
+commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'XCTest'`
+で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
+
 ## CLI の表面（設定駆動 — 操作用の CLI は無い）
 
 halo は**設定駆動**。操作の入り口は `~/.config/halo/config.toml`（保存すると hot reload される）だけで、実行中に操作する
