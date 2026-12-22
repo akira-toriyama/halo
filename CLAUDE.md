@@ -1,55 +1,46 @@
 # CLAUDE.md — halo
 
-Guidance for working in this repository.
+この repo で作業するときの手引き。
 
-## Docs
+## 文書
 
-English-only and code-first — follow the fleet
+英語だけで書き、コードを第一にする。fleet の
 [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md)
-(no stored translations; truth lives in the code/CLI, docs point to it).
+に従う（翻訳を保存しない。真実はコードと CLI にあり、文書はそれを指す）。
 
-## CLI surface (config-driven — no control CLI)
+## CLI の表面（設定駆動 — 操作用の CLI は無い）
 
-halo is **config-driven**: `~/.config/halo/config.toml` (hot-reloaded on save)
-is the only control surface — there is no runtime control CLI. Under atelier
-Phase 3 (unifying the family's CLI grammar) halo got no control verbs, because
-inventing a control CLI would be a feature, not a refactor.
+halo は**設定駆動**。操作の入り口は `~/.config/halo/config.toml`（保存すると hot reload される）だけで、実行中に操作する
+CLI は無い。atelier の Phase 3（family の CLI の文法の統一）で、halo には操作の verb を足さなかった。操作用の CLI を
+新しく作るのは機能の追加で、refactor ではないため。
 
-Its command line is one sill `CLIKit.Grammar`
-([Sources/HaloCore/HaloCLI.swift](Sources/HaloCore/HaloCLI.swift)), the table
-every family CLI declares (sill
-[`docs/clikit.md`](https://github.com/akira-toriyama/sill/blob/main/docs/clikit.md)):
-`halo config --emit-schema` (writes config.toml's JSON Schema to stdout), plus
-`--help` / `-h` (`halo config --help` too) and `--version` / `-V`. **Any other
-argument exits 2, loudly** (the family's "no silent fallback" sub-rule — never
-start up silently); CLIKit enforces it. A normal launch with no arguments
-(`open Halo.app` / brew services / a LaunchAgent) has an empty argv, so it runs
-the agent. A new command is a new verb in the grammar, never hand-parsed argv.
-`HaloCLITests` resolves every route.
+コマンドラインは、1 つの sill `CLIKit.Grammar`
+（[Sources/HaloCore/HaloCLI.swift](Sources/HaloCore/HaloCLI.swift)）で、family のどの CLI も宣言する表（sill の
+[`docs/clikit.md`](https://github.com/akira-toriyama/sill/blob/main/docs/clikit.md)）にあたる。持つのは
+`halo config --emit-schema`（config.toml の JSON Schema を stdout に書く）、`--help` / `-h`（`halo config --help` も）、
+`--version` / `-V`。**ほかの引数はすべて、はっきりエラーを出して exit 2 になる**（family の「黙った fallback をしない」
+という下位規則。黙って起動することは決してない）。CLIKit がそれを強制する。引数の無い普通の起動（`open Halo.app` /
+brew services / LaunchAgent）は argv が空なので、agent を動かす。新しいコマンドは文法の新しい verb にし、argv を手で
+parse しない。`HaloCLITests` がすべての経路を解決する。
 
-## Shared libraries (atelier)
+## 共有ライブラリ（atelier）
 
-This app rides the swift app family's shared libraries (see the
-[atelier](https://github.com/akira-toriyama/atelier) plan). Where a shared
-library owns a responsibility, **extend the library rather than reimplementing
-it** (the north star: never say "copy facet's theme" again). The exact
-module → target wiring is authoritative in [Package.swift](Package.swift).
+このアプリは、swift app family の共有ライブラリに載っている（計画は
+[atelier](https://github.com/akira-toriyama/atelier) を見る）。共有ライブラリが責務を持つところでは、**作り直さずに
+ライブラリを拡張する**（目指すのは、「facet の theme をコピーして」と二度と言わないこと）。module → target の正確な配線は
+[Package.swift](Package.swift) が正本。
 
-- **[sill](https://github.com/akira-toriyama/sill)** — the shared theming / CLI
-  foundation (design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)).
-  `HaloCore` uses `Palette` (the pure color / effect-name / pet vocabulary),
-  `ConfigSchema` (the decode + the taplo schema behind `config --emit-schema`),
-  `LogKit` (the process `log`: /tmp/halo.log, switched by `HALO_DEBUG`) and
-  `CLIKit` (the command-line grammar); the `Halo` executable adds `Effects`
-  (border resolve, pets drawing, the `NSColor` bridge) and `FileWatch` (the
-  config.toml hot-reload trigger).
+- **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台（設計 →
+  [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)）。`HaloCore` が使うのは、
+  `Palette`（色・effect 名・pet の純粋な語彙）、`ConfigSchema`（decode と、`config --emit-schema` の裏にある taplo の
+  schema）、`LogKit`（プロセスの `log`: /tmp/halo.log。`HALO_DEBUG` で切り替える）、`CLIKit`（コマンドラインの文法）。
+  実行ファイルの `Halo` は、これに `Effects`（border の解決、pet の描画、`NSColor` の橋渡し）と `FileWatch`
+  （config.toml の hot reload のきっかけ）を加える。
 
-- **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — the
-  family's one TOML implementation (the `Toml` module, a Swift port of
-  toml_edit). halo uses it to parse config.toml.
+- **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、
+  toml_edit の Swift への移植）。halo は config.toml の parse に使う。
 
-## Roadmap board (GitHub Projects)
+## roadmap の board（GitHub Projects）
 
-Issue workflow — the aggregated Project "roadmap" #5, Inbox by default, the
-Status flow, `Closes #N` — is a family-wide policy. Canonical →
+issue の流れ（集約した Project "roadmap" #5、既定は Inbox、Status の流れ、`Closes #N`）は、family 全体の方針。正本 →
 https://github.com/akira-toriyama/atelier/blob/main/docs/roadmap-board.md
