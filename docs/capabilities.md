@@ -126,8 +126,8 @@ halo reads `~/.config/halo/config.toml`. The template is
 | Capability | Notes | Held by |
 |---|---|---|
 | Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug` |
-| A wrong key or value never stops halo | an unknown key or effect, a wrong type and a colour that does not parse keep the default; a number out of range is clamped; an unknown pet and a line that is not TOML are dropped | `ConfigDecodeTests`, `ConfigValidateTests`; nothing checks a wrong type |
-| The log reports those problems in `config: …` lines | an unknown pet and a number out of range are each reported twice, and only the first line that is not TOML is named. Nothing is logged for an unknown table, a key above the first table header, or a colour that does not parse. Seen on 2026-12-22 by calling `HaloConfig.warnSchemaViolations` and `HaloConfig.parse` | `ConfigValidateTests` counts the violations; nothing checks the lines |
+| A wrong key or value never stops halo | an unknown key or effect, a wrong type and a colour that does not parse keep the default (a fraction in `color-cycle-ms` is reported as a wrong type, but used); a number out of range is clamped; an unknown pet and a line that is not TOML are dropped | `ConfigDecodeTests`, `ConfigValidateTests`; nothing checks a wrong type |
+| The log reports those problems in `config: …` lines | an unknown pet and a number out of range are each reported twice, and of several lines that are not TOML only one is named, not always the first. Nothing is logged for an unknown table, a key above the first table header, or a colour that does not parse. Seen on 2026-12-22 by calling `HaloConfig.warnSchemaViolations` and `HaloConfig.parse` | `ConfigValidateTests` counts the violations; nothing checks the lines |
 | `effect` and `line-pets` accept a name in any case | the log still reports a name that is not in lower case (seen in the same run) | `ConfigDecodeTests` |
 | No config file, or one with no known key: every default | | `ConfigDecodeTests` checks the second |
 
