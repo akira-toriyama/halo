@@ -68,7 +68,7 @@ final class HaloDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         log.line("halo up (verbose=\(log.debugEnabled))")
 
-        border = BorderController(events: events)
+        border = BorderController(events: events, windows: WindowList())
 
         // The ring itself is read-only, but focus-shake MOVES the focused
         // window via AX, which needs Accessibility. Prompt only when the
@@ -78,8 +78,6 @@ final class HaloDelegate: NSObject, NSApplicationDelegate {
             log.line("focus-shake needs Accessibility — grant halo in System Settings → "
                 + "Privacy & Security → Accessibility, then restart (or set shake = false)")
         }
-
-        events.onEvent = { [weak self] event in self?.border.onEvent(event) }
 
         guard events.start() else {
             log.line("‼️ could not start the window-event seam — exiting")

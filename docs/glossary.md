@@ -2,7 +2,7 @@
 
 The vocabulary halo's code, its doc comments and its task bodies use as terms of
 art. It exists to stop the reader and Claude Code from meaning two different
-things by one word. halo is small (13 files, ~1,400 lines across two modules,
+things by one word. halo is small (17 files, ~1,600 lines across two modules,
 `HaloCore` and `Halo`) but almost every
 word in it names a distinction that is expensive to collapse — *ring* vs
 *overlay*, *pad* vs *glowPad*, *event* vs *poll*, *flash* vs *shake* vs *sound*,
@@ -29,8 +29,8 @@ missing entry, because it is the one place a reader trusts not to be stale.
 **Contents**
 
 1. [The ring](#1-the-ring) — ring, overlay, hug, pad, glowPad, click-through, agent, desktop-local
-2. [The event seam](#2-the-event-seam) — seam, dedicated connection, notify proc, drain pump, event port, per-window subscription, event code, safety-net poll, settle re-resolve
-3. [Resolving focus](#3-resolving-focus) — resolve, snapshot, layer-0, front-to-back, exclusion, min-size, first resolve
+2. [The event seam](#2-the-event-seam) — seam, dedicated connection, notify proc, drain pump, event port, per-window subscription, event code, safety-net poll, settle re-resolve, port
+3. [Resolving focus](#3-resolving-focus) — resolve, snapshot, layer-0, front-to-back, exclusion, min-size, first resolve, driver, action
 4. [Focus feedback](#4-focus-feedback) — the three modalities, flash, focus-shake, focus-sound, latest-wins
 5. [The shake in detail](#5-the-shake-in-detail) — read-only vs moves, AX trust, deferred shake, drag threshold, envelope, position-only, lazy-AX
 6. [One clock](#6-one-clock) — the one clock, redraw heartbeat, clockless math, sample, animating, breathe, cycle, line-pets
@@ -50,7 +50,7 @@ is the fastest way to get the geometry wrong (see *pad* / *glowPad*).
 **hug** — to move the overlay so it tracks the focused window's current frame.
 Every MOVE / RESIZE event re-hugs; that is what makes the ring follow smoothly
 during a drag rather than jumping after it. `Sources/Halo/Border.swift`,
-*BorderController.update(trigger:resubscribe:)*.
+*BorderController.perform(_:)*.
 
 **pad** — the user-configurable gap between the window edge and the ring
 (default 4pt). Distinguish sharply from **glowPad** — a fixed 24pt margin by
@@ -118,20 +118,27 @@ Forgetting that is how a newly-opened window silently stops emitting.
 **event code** — the four raw `UInt32`s halo subscribes to: `806` MOVE, `807`
 RESIZE, `808` REORDER (same-app window switch), `1508` FRONT (app switch). MOVE
 is deliberately excluded from logging — it fires continuously during a drag.
-`Sources/Halo/WindowServerEvents.swift`, *WindowServerEvents.MOVE*.
+`Sources/HaloCore/RingDriver.swift`, *WindowEvent*.
 
 **safety-net poll** — the 0.4s timer that re-subscribes the on-screen set and
 re-hugs regardless of events. Not the tracking mechanism (the seam is); it is the
 backstop, so a window opened after launch starts emitting and a missed event
-cannot leave the ring stale. Owned by the controller. `Sources/Halo/Border.swift`,
-*BorderController.start()*.
+cannot leave the ring stale. The controller owns the timer
+(`Sources/Halo/Border.swift`, *BorderController.start()*), and the driver does
+the pass. `Sources/HaloCore/RingDriver.swift`, *RingDriver.poll()*.
 
 **settle re-resolve** — the 16 / 40 / 80ms re-checks fired after FRONT or
 REORDER. Both codes arrive BEFORE the window server's z-order settles, so an
 immediate resolve reads the OLD front and misses. Whichever re-check first sees
 the new front logs and flashes. Without it the poll eventually catches up —
 visibly late. (JankyBorders defers ~50ms for the same reason.)
-`Sources/Halo/Border.swift`, *BorderController.onEvent(_:)*.
+`Sources/HaloCore/RingDriver.swift`, *WindowEvent.settleDelaysMs*.
+
+**port** — a protocol in `HaloCore` for something only the app can read:
+`WindowEventSource` (the seam) and `WindowSource` (the window list and the
+bundle ids). `Halo` implements each once, and the tests implement each with
+canned data. Distinguish from *event port*, the Mach port that the seam drains.
+`Sources/HaloCore/RingDriver.swift`, *WindowEventSource*.
 
 ---
 
@@ -152,18 +159,18 @@ sees a `CGWindowList` dictionary. `Sources/HaloCore/FocusResolver.swift`,
 
 **layer-0** — the `kCGWindowLayer == 0` filter: normal application windows. It
 excludes the desktop, the menu bar, and floating panels — including halo's own
-class of overlay. `Sources/Halo/Border.swift`, *windowInfo()*.
+class of overlay. `Sources/Halo/WindowList.swift`, *WindowList.windows()*.
 
 **front-to-back** — the order `CGWindowListCopyWindowInfo` returns with
 `.optionOnScreenOnly`, which the resolve consumes by taking the first match. The
 ordering IS the focus signal; nothing sorts it afterwards.
-`Sources/Halo/Border.swift`, *windowInfo()*.
+`Sources/Halo/WindowList.swift`, *WindowList.windows()*.
 
 **exclusion** — an `[exclude].apps` bundle-id glob that suppresses the ring for
 matching apps. The glob test is pure (`HaloConfig.isExcluded(bundleID:)`); the
 pid → bundle-id lookup is the app's, and lazy — only done when an exclusion is
 actually configured, so the common empty case costs nothing.
-`Sources/Halo/Border.swift`, *BorderController.isExcluded(pid:)*.
+`Sources/HaloCore/RingDriver.swift`, *RingDriver.isExcluded(pid:)*.
 
 **min-size** — the `minSize` floor (default 80pt) that drops tiny popups from the
 resolve, so a completion popup or a tooltip does not steal the ring.
@@ -172,9 +179,21 @@ resolve, so a completion popup or a tooltip does not steal the ring.
 **first resolve** — the launch-time resolve, tracked by `didFirstResolve`. The
 shake and the sound are gated on it, because at launch the user did not change
 focus — halo just started. The flag is set once and never reset, deliberately:
-gating on `lastWID` instead would suppress the feedback after any transient
-defocus, since the no-focus branch resets that to 0.
-`Sources/Halo/Border.swift`, *didFirstResolve*.
+gating on `windowID` instead would suppress the feedback after any transient
+defocus, since a hide clears it.
+`Sources/HaloCore/RingDecision.swift`, *didFirstResolve*.
+
+**driver** — `RingDriver`, which turns every event and every poll into one pass:
+take a snapshot, subscribe its windows, resolve, decide. Distinguish from the
+*controller* (`BorderController`), which performs what the driver decided and
+owns the overlay, the timers and the config. A capsule *driver* is a third
+thing: the script that operates the app in a VM.
+`Sources/HaloCore/RingDriver.swift`, *RingDriver*.
+
+**action** — one thing the controller performs after a pass: hide, hug, flash,
+sound or shake. A pass yields them in a fixed order, and the feedback actions
+only when the focused window changed. `Sources/HaloCore/RingDecision.swift`,
+*RingAction*.
 
 ---
 
@@ -379,12 +398,14 @@ resolve, the three feedback modalities, the redraw cadence, and the config
 surface. Everything here is app-side by necessity, not by preference.
 
 **Core vs App** — the two modules. `HaloCore` is pure: the config decode and
-schema, the resolve over snapshots, the overlay ↔ ring geometry, the shake
-curve, the pet orbit speed, and the process `log` — nothing that imports AppKit, SkyLight
-or AX, so all of it runs under `Tests/HaloCoreTests` with no window server.
-`Halo` is the executable: the event seam, the overlay window, `BorderFX`'s
-`NSColor` materialization, the AX shake, the sound. The test is the placement
-rule: pure math or pure data goes in Core even when its only caller is the app.
+schema, the resolve over snapshots, the driver and what it decides, the overlay ↔
+ring geometry, the shake curve, the pet orbit speed, and the process `log` —
+nothing that imports AppKit, SkyLight or AX, so all of it runs under
+`Tests/HaloCoreTests` with no window server.
+`Halo` is the executable: the event seam, the window-list read, the overlay
+window, `BorderFX`'s `NSColor` materialization, the AX shake, the sound. The
+test is the placement rule: pure math or pure data goes in Core even when its
+only caller is the app.
 `Package.swift`, *header*.
 
 **mirror** — halo's `[border]` config keys deliberately reproduce facet's, key

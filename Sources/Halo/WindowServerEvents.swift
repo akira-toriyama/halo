@@ -62,6 +62,7 @@ nonisolated(unsafe) private var pumpCID: Int32 = 0
 private func connectionNotify(_ event: UInt32, _ data: UnsafeMutableRawPointer?,
                               _ len: Int, _ ctx: UnsafeMutableRawPointer?, _ cid: Int32) {
     // Dispatched from the drain pump, i.e. from the main run loop.
+    guard let event = WindowEvent(rawValue: event) else { return }
     MainActor.assumeIsolated { liveSubscriber?.onEvent?(event) }
 }
 
@@ -71,16 +72,9 @@ private let drainPump: CFMachPortCallBack = { _, _, _, _ in
 }
 
 @MainActor
-final class WindowServerEvents {
-    static let MOVE:    UInt32 = 806
-    static let RESIZE:  UInt32 = 807
-    static let REORDER: UInt32 = 808
-    static let FRONT:   UInt32 = 1508
-    private static let subscribed: [UInt32] = [MOVE, RESIZE, REORDER, FRONT]
-
+final class WindowServerEvents: WindowEventSource {
     private(set) var cid: Int32 = 0
-    /// Fired on the main thread for every subscribed event.
-    var onEvent: ((UInt32) -> Void)?
+    var onEvent: ((WindowEvent) -> Void)?
 
     @discardableResult
     func start() -> Bool {
@@ -94,17 +88,15 @@ final class WindowServerEvents {
         cid = c
         liveSubscriber = self
         pumpCID = c
-        for ev in Self.subscribed { _ = regConn(c, connectionNotify, ev, nil) }
+        for ev in WindowEvent.allCases { _ = regConn(c, connectionNotify, ev.rawValue, nil) }
         guard wireEventPort(c) else { return false }
         log.debug("window-event seam up on dedicated cid=\(c)")
         return true
     }
 
-    /// (Re)issue the per-window MOVE/RESIZE subscription. Full-replace, so
-    /// pass the whole current window-id set; call whenever it changes.
-    func requestWindows(_ wids: [UInt32]) {
-        guard let req = fnReqWindows, !wids.isEmpty else { return }
-        var list = wids
+    func requestWindows(_ ids: [UInt32]) {
+        guard let req = fnReqWindows, !ids.isEmpty else { return }
+        var list = ids
         _ = list.withUnsafeMutableBufferPointer { req(cid, $0.baseAddress!, Int32($0.count)) }
     }
 

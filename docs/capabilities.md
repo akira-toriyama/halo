@@ -16,7 +16,7 @@ the maintainer, recorded on the row itself (what was decided, when, and why).
   the old implementation, and checks the rows again on the VM gate.
 
 The "Held by" column names what fails today when the row breaks: a test class
-under `Tests/HaloCoreTests`, or `halo-hug`, the driver of capsule's `halo`
+under `Tests`, or `halo-hug`, the driver of capsule's `halo`
 profile. "nothing" means that only a person looking at the screen would notice.
 
 Terms follow [glossary.md](glossary.md).
@@ -28,10 +28,10 @@ Terms follow [glossary.md](glossary.md).
 | The ring is on the frontmost normal window (layer 0) of any app but halo | read from the window list's front-to-back order | `FocusResolverTests`, `halo-hug` |
 | A window smaller than `min-size` on either axis is skipped | the next window in the order gets the ring | `FocusResolverTests` |
 | A window of an app that matches `[exclude].apps` is skipped | `*` / `?` globs on the bundle id, case-insensitive, anchored | `FocusResolverTests`, `GlobMatchTests`, `halo-hug` |
-| No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | nothing |
-| The ring follows a window that moves or resizes | on every MOVE / RESIZE event of the window server | `halo-hug` checks a window at rest only |
-| The ring moves to the new window on an app switch and on a window switch inside one app | FRONT and REORDER events, each resolved again after 16, 40 and 80 ms | nothing |
-| A window opened after launch is followed too | a 0.4 s poll subscribes the windows on screen again and re-hugs | nothing |
+| No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | `RingDriverTests` |
+| The ring follows a window that moves or resizes | on every MOVE / RESIZE event of the window server | `RingDriverTests` with canned events; `halo-hug` checks a window at rest only |
+| The ring moves to the new window on an app switch and on a window switch inside one app | FRONT and REORDER events, each resolved again after 16, 40 and 80 ms | `RingDriverTests` with canned events |
+| A window opened after launch is followed too | a 0.4 s poll subscribes the windows on screen again and re-hugs | `RingDriverTests` checks what a poll does; nothing checks that it runs every 0.4 s |
 
 ## 2. The ring
 
@@ -63,12 +63,12 @@ Terms follow [glossary.md](glossary.md).
 
 | Capability | Notes | Held by |
 |---|---|---|
-| Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"` | nothing |
-| Shake: the focused window swings left and right and returns to its exact origin | position only, `shake-amplitude` points, `shake-duration-ms`; not at launch | `ShakeCurveTests` checks the curve |
+| Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"`; a hot reload does not cut it | `RingDriverTests` checks when it starts, `BorderFXTests` the last two; nothing checks how it looks |
+| Shake: the focused window swings left and right and returns to its exact origin | position only, `shake-amplitude` points, `shake-duration-ms`; not at launch | `ShakeCurveTests` checks the curve, `RingDriverTests` when it starts |
 | The shake picks the ringed window among the app's windows | falls back to the app's focused window; does nothing for a window that Accessibility cannot move | nothing |
 | A focus change by click shakes on release; one that becomes a drag does not shake | the drag threshold is 6 pt of pointer travel | nothing |
 | A shake stops when a mouse button goes down, or when the next one starts | the window goes back to its origin first | nothing |
-| Sound: plays the file at `sound` at `sound-volume` | `~` is expanded; a new cue restarts the running one; not at launch; a file that does not load is logged and ignored | nothing |
+| Sound: plays the file at `sound` at `sound-volume` | `~` is expanded; a new cue restarts the running one; not at launch; a file that does not load is logged and ignored | `RingDriverTests` checks when it plays; nothing checks the playback |
 
 ## 5. Line pets
 
@@ -125,7 +125,7 @@ halo reads `~/.config/halo/config.toml`. The template is
 
 | Capability | Notes | Held by |
 |---|---|---|
-| Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug` |
+| Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug`; `RingDriverTests` checks the last part |
 | A wrong key or value never stops halo | an unknown key or effect, a wrong type and a colour that does not parse keep the default (a fraction in `color-cycle-ms` is reported as a wrong type, but used); a number out of range is clamped; an unknown pet and a line that is not TOML are dropped | `ConfigDecodeTests`, `ConfigValidateTests`; nothing checks a wrong type |
 | The log reports those problems in `config: …` lines | an unknown pet and a number out of range are each reported twice, and of several lines that are not TOML only one is named, not always the first. Nothing is logged for an unknown table, a key above the first table header, or a colour that does not parse. Seen on 2026-12-22 by calling `HaloConfig.warnSchemaViolations` and `HaloConfig.parse` | `ConfigValidateTests` counts the violations; nothing checks the lines |
 | `effect` and `line-pets` accept a name in any case | the log still reports a name that is not in lower case (seen in the same run) | `ConfigDecodeTests` |
