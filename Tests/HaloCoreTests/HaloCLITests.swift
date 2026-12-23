@@ -54,7 +54,7 @@ import Testing
         #expect(out.stdout.hasPrefix("halo — active-window border for macOS\n"))
         #expect(out.stdout.contains("halo config --emit-schema"))
         #expect(out.stdout.contains("~/.config/halo/config.toml"))
-        #expect(out.stdout.contains("halo never exits 3: none of its commands needs the running agent"))
+        #expect(!out.stdout.contains("\n  3 "))
     }
 
     @Test func domainHelpListsTheVerb() throws {
