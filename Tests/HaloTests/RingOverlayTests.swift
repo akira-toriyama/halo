@@ -43,8 +43,11 @@ final class RingOverlayTests: XCTestCase {
                 path.lineWidth = k.width
                 path.stroke()
             }
-            // Curved edges are smoothed a little differently by each renderer.
-            XCTAssertLessThanOrEqual(drawn.difference(from: want), 32, "\(k)")
+            XCTAssertEqual(drawn.line.centre, want.line.centre, accuracy: 0.05, "\(k)")
+            XCTAssertEqual(drawn.line.width, want.line.width, accuracy: 0.1, "\(k)")
+            // The renderers smooth a curved edge differently: up to 26 apart
+            // at 2x, and 36 at 1x.
+            XCTAssertLessThanOrEqual(drawn.difference(from: want), 48, "\(k)")
         }
     }
 
@@ -328,6 +331,7 @@ final class RingOverlayTests: XCTestCase {
         let numbers = [above.windowNumber, overlay.window.windowNumber]
         XCTAssertEqual(order.filter(numbers.contains), numbers)
     }
+
     /// Pets never rest, but a ring that is not on the screen must.
     func testAHiddenRingCostsNothing() {
         let stage = Stage(config { $0.linePets = [.chomp] })
