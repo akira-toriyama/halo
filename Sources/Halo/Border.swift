@@ -1,47 +1,33 @@
-import AppKit
-import QuartzCore   // CACurrentMediaTime — line-pet animation clock
-import Effects      // sill: drawLinePets / LinePet / NSColor(HexColor)
 import FileWatch    // sill: FileWatcher — the config.toml hot-reload trigger
+import Foundation
 import HaloCore
 
-// The ring overlay + the app side of its driver.
+// The app side of the driver.
 //
 // `HaloCore.RingDriver` decides what the ring does (which window, when to
-// flash / sound / shake); BorderController performs it: a transparent
-// click-through overlay hugs the window, and fx / focusSound / shake give the
-// feedback. The ring's look (color / width / glow / cycle / flash) is owned
-// by BorderFX — halo's local animator over sill's shared effect catalog
-// (`Effects.EffectSpec`). The overlay ↔ ring arithmetic is
-// `HaloCore.RingGeometry`.
+// flash / sound / shake); BorderController performs it: `RingOverlay` hugs
+// the window and flashes, focusSound and shake give the rest of the feedback.
 //
 // BorderController is the ONE owner of the config: it loads it, hot-reloads
 // it when sill's `FileWatcher` reports a change to config.toml, and hands
-// every tunable to driver / fx / shake / ring / sound through `applyConfig`.
+// every tunable to driver / ring / shake / sound through `applyConfig`.
 //
 // @MainActor: every entry point (the driver, the timers) arrives on the main
 // run loop; the timer / dispatch closures re-enter via
-// `MainActor.assumeIsolated`, the family's pattern (facet's BorderFX).
+// `MainActor.assumeIsolated`, the family's pattern.
 
 @MainActor
 final class BorderController {
     private var cfg: HaloConfig
     private let driver: RingDriver
     private var safetyNet: Timer?
-    private let overlay = NSWindow(contentRect: .zero, styleMask: [.borderless],
-                                   backing: .buffered, defer: true)
-    private let fx = BorderFX()
+    private let ring = RingOverlay()
     private let shake = WindowShake()
     private let focusSound = FocusSound()
-    private let ring: RingView
     /// Watches config.toml for the hot-reload. Armed at the end of `init`,
     /// right after the launch load, so a save made from then on is not
     /// missed; it lives as long as the controller (releasing it stops it).
     private var configWatcher: FileWatcher?
-    /// The ONE 30 Hz redraw heartbeat — pumps `ring.needsDisplay` while the
-    /// border animates (rainbow / breathing / flash) OR line-pets orbit. Both
-    /// ride a single wall clock in `RingView.draw`; this is just the cadence,
-    /// not an animator (the math is sill's clockless `resolveBorder`).
-    private var redrawTimer: Timer?
 
     /// The config as last applied (launch or hot-reload).
     var config: HaloConfig { cfg }
@@ -57,14 +43,6 @@ final class BorderController {
                     MainActor.assumeIsolated(body)
                 }
             })
-        self.ring = RingView(config: config, fx: fx)
-        overlay.isOpaque = false
-        overlay.backgroundColor = .clear
-        overlay.ignoresMouseEvents = true               // click-through
-        overlay.level = .floating
-        overlay.hasShadow = false
-        overlay.collectionBehavior = [.stationary, .ignoresCycle, .fullScreenAuxiliary]  // desktop-local (rides the Space slide)
-        overlay.contentView = ring
 
         driver.perform = { [weak self] in self?.perform($0) }
         applyConfig(config)
@@ -96,52 +74,16 @@ final class BorderController {
         safetyNet = timer
     }
 
-    /// (Re)apply a config to driver / fx / shake / ring / sound. One path for
+    /// (Re)apply a config to driver / ring / shake / sound. One path for
     /// both launch and hot-reload, so every tunable lands the same way.
     private func applyConfig(_ c: HaloConfig) {
         cfg = c
         driver.config = c
-        ring.cfg = c
+        ring.apply(c)
         shake.amplitude = c.shakeAmplitude
         shake.durationMs = c.shakeDurationMs
-        fx.configure(effectName: c.effect, glow: c.glow, width: c.width,
-                     cycleSeconds: c.cycleSeconds, cycleColors: c.cycleColors,
-                     minWidth: c.minWidth, maxWidth: c.maxWidth, baseColor: NSColor(c.color))
         focusSound.configure(path: c.sound, volume: c.soundVolume)
-        ring.needsDisplay = true
-        syncRedraw()
     }
-
-    /// Start / stop the 30 Hz redraw heartbeat to match what's animating now
-    /// (border cycle / breath / flash, or line-pets orbiting forever while
-    /// configured). Called whenever the animated state can change: configure,
-    /// focus flash. A static border with no pets parks the timer entirely.
-    private func syncRedraw() {
-        if fx.animating(at: CACurrentMediaTime()) || !cfg.linePets.isEmpty {
-            startRedraw()
-        } else {
-            stopRedraw()
-        }
-    }
-
-    private func startRedraw() {
-        guard redrawTimer == nil else { return }
-        // 30 Hz, .common so it keeps ticking during interaction. Self-stops in
-        // the tick once nothing animates (the flash burst settles by wall-clock).
-        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.ring.needsDisplay = true
-                if !(self.fx.animating(at: CACurrentMediaTime()) || !self.cfg.linePets.isEmpty) {
-                    self.stopRedraw()
-                }
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        redrawTimer = t
-    }
-
-    private func stopRedraw() { redrawTimer?.invalidate(); redrawTimer = nil }
 
     /// Hot-reload: re-read + re-apply config.toml. `configWatcher` calls it
     /// once a change to the file has settled.
@@ -160,64 +102,15 @@ final class BorderController {
     private func perform(_ action: RingAction) {
         switch action {
         case .hide:
-            overlay.orderOut(nil)
+            ring.hide()
         case .hug(let bounds):
-            let screenH = NSScreen.screens.first?.frame.height ?? 0      // CG (y-down) → Cocoa (y-up)
-            overlay.setFrame(RingGeometry.overlayFrame(hugging: bounds, screenHeight: screenH),
-                             display: true)
-            if !overlay.isVisible { overlay.orderFrontRegardless() }
-            ring.needsDisplay = true
+            ring.hug(bounds)
         case .flash:
-            fx.flash()
-            syncRedraw()
+            ring.flash()
         case .sound:
             focusSound.play()
         case .shake(let pid, let windowID):
             shake.fire(pid: pid, wid: windowID)
-        }
-    }
-}
-
-/// The rounded stroke. Reads its style live from BorderFX (color / width /
-/// glow / cycle / flash), so all of facet's border effects apply.
-final class RingView: NSView {
-    var cfg: HaloConfig                 // var: swapped on hot-reload
-    private let fx: BorderFX
-
-    init(config: HaloConfig, fx: BorderFX) { self.cfg = config; self.fx = fx; super.init(frame: .zero) }
-    required init?(coder: NSCoder) { fatalError("not used") }
-    override var isFlipped: Bool { false }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let rect = RingGeometry.ringRect(in: bounds, pad: cfg.pad)
-        guard rect.width > 0, rect.height > 0 else { return }
-        let path = NSBezierPath(roundedRect: rect, xRadius: cfg.cornerRadius, yRadius: cfg.cornerRadius)
-        // ONE wall-clock sample for the whole frame: the border color/width and
-        // the pets below walk on the exact same `now` (the "one clock").
-        let now = CACurrentMediaTime()
-        let style = fx.sample(at: now)
-        path.lineWidth = style.width
-        let stroke = style.color
-        stroke.setStroke()
-        // Isolate the glow shadow to the ring stroke so it doesn't bloom
-        // under the pets drawn next.
-        NSGraphicsContext.saveGraphicsState()
-        if fx.glowEnabled {
-            let shadow = NSShadow()
-            shadow.shadowColor = stroke
-            shadow.shadowBlurRadius = max(6, style.width * 4)
-            shadow.set()
-        }
-        path.stroke()
-        NSGraphicsContext.restoreGraphicsState()
-
-        // Arcade pets orbiting the ring (opt-in via `line-pets`). They ride
-        // the same `rect` the ring strokes, so they walk ON the border. The
-        // shared sill drawing; halo owns only the rect + the redraw cadence
-        // (BorderFX keeps its timer alive while pets are configured).
-        if !cfg.linePets.isEmpty {
-            drawLinePets(cfg.linePets, on: rect, now: now, scale: cfg.petScale,
-                         speed: PetOrbit.speed(around: rect, lapSeconds: cfg.petLapSeconds))
         }
     }
 }

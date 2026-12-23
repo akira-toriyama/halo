@@ -1,4 +1,5 @@
 import CoreGraphics
+import ScreenCoords
 
 /// The overlay ↔ ring geometry. Two rectangles, never the same one: the
 /// overlay is the borderless window; the ring is the stroke drawn inside
@@ -15,9 +16,7 @@ public enum RingGeometry {
     /// main display `screenHeight` tall: flipped to Cocoa (y-up), then
     /// expanded by `glowPad` on every side.
     public static func overlayFrame(hugging cg: CGRect, screenHeight: CGFloat) -> CGRect {
-        CGRect(x: cg.origin.x, y: screenHeight - cg.origin.y - cg.height,
-               width: cg.width, height: cg.height)
-            .insetBy(dx: -glowPad, dy: -glowPad)
+        appKitRect(fromCG: cg, primaryHeight: screenHeight).insetBy(dx: -glowPad, dy: -glowPad)
     }
 
     /// The ring's rect inside the overlay: the window edge sits `glowPad`

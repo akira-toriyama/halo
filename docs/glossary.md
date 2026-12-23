@@ -2,7 +2,7 @@
 
 The vocabulary halo's code, its doc comments and its task bodies use as terms of
 art. It exists to stop the reader and Claude Code from meaning two different
-things by one word. halo is small (17 files, ~1,600 lines across two modules,
+things by one word. halo is small (17 files, ~1,500 lines across two modules,
 `HaloCore` and `Halo`) but almost every
 word in it names a distinction that is expensive to collapse — *ring* vs
 *overlay*, *pad* vs *glowPad*, *event* vs *poll*, *flash* vs *shake* vs *sound*,
@@ -33,7 +33,7 @@ missing entry, because it is the one place a reader trusts not to be stale.
 3. [Resolving focus](#3-resolving-focus) — resolve, snapshot, layer-0, front-to-back, exclusion, min-size, first resolve, driver, action
 4. [Focus feedback](#4-focus-feedback) — the three modalities, flash, focus-shake, focus-sound, latest-wins
 5. [The shake in detail](#5-the-shake-in-detail) — read-only vs moves, AX trust, deferred shake, drag threshold, envelope, position-only, lazy-AX
-6. [One clock](#6-one-clock) — the one clock, redraw heartbeat, clockless math, sample, animating, breathe, cycle, line-pets
+6. [Motion](#6-motion) — clock, at rest, flash token, breathe, cycle, line-pets, Reduce Motion
 7. [Config](#7-config) — config-driven, hot-reload, the spec, schema sidecar, clamp-to-default, glob, no silent fallback
 8. [Boundaries](#8-boundaries) — satellite, what sill owns, what halo owns, Core vs App, mirror
 
@@ -42,15 +42,16 @@ missing entry, because it is the one place a reader trusts not to be stale.
 ## 1. The ring
 
 **ring** — the rounded neon stroke halo draws around the focused window. The
-thing the user sees. Distinguish from **overlay** — the borderless `NSWindow`
+thing the user sees. Distinguish from **overlay** — the borderless window
 the ring is drawn *inside*. They are not the same rectangle, and conflating them
-is the fastest way to get the geometry wrong (see *pad* / *glowPad*).
-`Sources/Halo/Border.swift`, *RingView*.
+is the fastest way to get the geometry wrong (see *pad* / *glowPad*). The ring is
+`Sources/Halo/RingView.swift`, *RingView*; the overlay is
+`Sources/Halo/RingOverlay.swift`, *RingOverlay*.
 
 **hug** — to move the overlay so it tracks the focused window's current frame.
 Every MOVE / RESIZE event re-hugs; that is what makes the ring follow smoothly
-during a drag rather than jumping after it. `Sources/Halo/Border.swift`,
-*BorderController.perform(_:)*.
+during a drag rather than jumping after it. `Sources/Halo/RingOverlay.swift`,
+*RingOverlay.hug(_:)*.
 
 **pad** — the user-configurable gap between the window edge and the ring
 (default 4pt). Distinguish sharply from **glowPad** — a fixed 24pt margin by
@@ -63,8 +64,8 @@ window + 2·`glowPad`. `Sources/HaloCore/RingGeometry.swift`, *RingGeometry*.
 
 **click-through** — the overlay sets `ignoresMouseEvents`, so the ring is never a
 target: clicks land on the window underneath. Together with never becoming key,
-this is why the ring needs no permission at all.
-`Sources/Halo/Border.swift`, *BorderController.init*.
+this is why the ring needs no permission at all. sill's `OverlayShell` makes such
+a window. `Sources/Halo/RingOverlay.swift`, *RingOverlay*.
 
 **agent** — halo runs as an `LSUIElement` / `.accessory` app: no Dock icon, never
 steals focus. Load-bearing for a focus-tracking tool — an app that took focus
@@ -74,7 +75,7 @@ would change the thing it is measuring. `Sources/Halo/HaloApp.swift`,
 **desktop-local** — the overlay's `collectionBehavior` (`.stationary`,
 `.ignoresCycle`, `.fullScreenAuxiliary`), which makes it ride the Space slide
 with the desktop rather than floating above every Space.
-`Sources/Halo/Border.swift`, *BorderController.init*.
+`Sources/Halo/RingOverlay.swift`, *RingOverlay*.
 
 ---
 
@@ -208,7 +209,7 @@ almost always means exactly one of them.
 **flash** — a 5-blink burst through the current effect's palette, pre-rolled on a
 focus change and decayed by wall clock. A no-op when the effect is off or
 palette-less, in which case the ring just re-hugs silently. The burst math is
-sill's, not halo's. `Sources/Halo/BorderFX.swift`, *flash()*.
+sill's, not halo's. `Sources/Halo/RingOverlay.swift`, *RingOverlay.flash()*.
 
 **focus-shake** — a quick horizontal jiggle of the focused window on focus
 change. On by default; `shake = false` keeps halo permission-free. See §5 — it is
@@ -269,51 +270,40 @@ limitation, not a bug to chase. `Sources/Halo/WindowShake.swift`,
 
 ---
 
-## 6. One clock
+## 6. Motion
 
-**the one clock** — the single `CACurrentMediaTime()` sample taken per `draw(_:)`
-and shared by the border style and the orbiting pets. Both walk on the exact same
-`now`, which is what keeps a flash boundary consistent between them. Sampling
-twice in one frame is the bug this name exists to prevent.
-`Sources/Halo/Border.swift`, *RingView.draw(_:)*.
+**clock** — what redraws the ring while something on it moves. halo has none: sill's
+`AnimatedBorderView` and `LinePetsView` each run their own, and the border stops its
+clock while nothing on it moves. halo decides only whether the ring is in the view
+at all (`isShown`), because the clock of a ring that moves would tick on in a window
+that is off the screen. `Sources/Halo/RingView.swift`, *RingView.isShown*.
 
-**redraw heartbeat** — the one 30 Hz timer that pumps `needsDisplay` while
-anything animates. It is a CADENCE, not an animator: it decides *when* to
-repaint, never *what* colour. It parks itself entirely when the border is static
-and no pets are configured, and self-stops from inside its own tick once the
-flash burst settles. `Sources/Halo/Border.swift`, *syncRedraw()*.
+**at rest** — the state of a ring with no flash playing, no cycle, no breath and no
+pets. Its clock is stopped and nothing is drawn. The default config is at rest
+between focus changes, which is why halo costs next to nothing while the user
+works in one window. capsule's `halo-ring` profile fails when it does not hold.
 
-**clockless math** — sill's `resolveBorder` / `rollFlash`: pure functions of
-`now`, holding no timer and no state. The width breathing, the 5-blink burst and
-the rainbow / cycle / steady resolve all live there, shared byte-for-byte with
-facet. halo keeps only the app-side bits — materializing an `NSColor`, and the
-configurable `baseColor` fallback for "off" (halo has no panel palette, so it
-cannot fall back to facet's per-surface `pal.primary`).
-`Sources/Halo/BorderFX.swift`, *header*.
-
-**sample** — to ask `BorderFX` for the ring's colour and width at a given `now`.
-Called exactly once per repaint so colour and width cannot straddle a flash
-boundary. `Sources/Halo/BorderFX.swift`, *sample(at:)*.
-
-**animating** — whether the BORDER ITSELF is in motion (rainbow, cycle-colors,
-breathing, or a flash burst mid-flight). The heartbeat ORs this with "has
-line-pets" to decide whether to keep ticking; the two conditions are separate
-because pets orbit forever while the border may be perfectly static.
-`Sources/Halo/BorderFX.swift`, *animating(at:)*.
+**flash token** — a counter that `RingOverlay` raises once per flash. The burst
+itself is state of sill's border, so a hot-reload in the middle of a flash changes
+the ring under it and does not cut it. `Sources/Halo/RingView.swift`,
+*RingView.flashToken*.
 
 **breathe** — the width oscillation, which turns on only when BOTH `min-width`
 and `max-width` are set and `max > min`. Distinguish from **cycle** — the
 *colour* loop, driven by `color-cycle-ms`, which `rainbow` does inherently and
 other effects do only with `cycle-colors = true`. One config period drives both,
-but they are different animations. `Sources/Halo/BorderFX.swift`, *breathing*.
+but they are different animations. `Sources/Halo/RingView.swift`, *widths*.
 
 **line-pets** — small arcade sprites (`chomp`, `ghost`) that orbit the ring,
-chasing each other. Opt-in, permission-free, theme-agnostic. halo owns only the
-rect and the redraw cadence; the drawing is sill's `drawLinePets`. Their speed is
-derived from a desired LAP TIME rather than a constant pt/s, so the orbit feels
-equally lively on a large and a small window (`Sources/HaloCore/PetOrbit.swift`,
-*PetOrbit.speed(around:lapSeconds:)*). `Sources/Halo/Border.swift`,
-*RingView.draw(_:)*.
+chasing each other. Opt-in, permission-free, theme-agnostic. halo gives sill's
+`LinePetsView` the line to walk and the time for one lap. A lap TIME rather than a
+speed in pt/s makes the orbit equally lively on a large and a small window.
+`Sources/Halo/RingView.swift`, *RingView.body*.
+
+**Reduce Motion** — the macOS accessibility setting. While it is on, the ring stays
+and everything on it stands still: no flash, no cycle, no breath, no walking pets.
+sill's views read the setting; halo adds nothing. The focus-shake and the
+focus-sound do not follow it.
 
 ---
 
@@ -386,24 +376,24 @@ focus-shake in particular is the satellite of facet's reverted feature of the
 same name. halo needs nothing from facet and pairs with it by choice. `README.md`.
 
 **what sill owns** — the shared math and drawing: the effect catalog
-(`EffectSpec`), the clockless border resolve, the flash roll, `drawLinePets`, the
-colour-token grammar, `ConfigSchema`, the process logger (`LogKit`), the
+(`EffectSpec`), the border and its flash (`AnimatedBorderView`), the pets
+(`LinePetsView`), the click-through window (`OverlayShell`), the CG → AppKit
+coordinate flip (`ScreenCoords`), the colour-token grammar, `ConfigSchema`, the process logger (`LogKit`), the
 config-file watcher (`FileWatch`) and the command-line grammar (`CLIKit`). The
 standing direction is to EXTEND the
 library rather than reimplement — the north star being "never say *copy facet's
 theme* again". `CLAUDE.md`, *共有ライブラリ（atelier）*.
 
-**what halo owns** — the window-event seam, the overlay and its geometry, the
-resolve, the three feedback modalities, the redraw cadence, and the config
-surface. Everything here is app-side by necessity, not by preference.
+**what halo owns** — the window-event seam, the geometry of the overlay and the
+ring, the resolve, the three feedback modalities, and the config surface. Everything here is app-side by necessity, not by preference.
 
 **Core vs App** — the two modules. `HaloCore` is pure: the config decode and
 schema, the resolve over snapshots, the driver and what it decides, the overlay ↔
-ring geometry, the shake curve, the pet orbit speed, and the process `log` —
+ring geometry, the shake curve, and the process `log` —
 nothing that imports AppKit, SkyLight or AX, so all of it runs under
 `Tests/HaloCoreTests` with no window server.
-`Halo` is the executable: the event seam, the window-list read, the overlay
-window, `BorderFX`'s `NSColor` materialization, the AX shake, the sound. The
+`Halo` is the executable: the event seam, the window-list read, the overlay and
+the ring in it, the AX shake, the sound. The
 test is the placement rule: pure math or pure data goes in Core even when its
 only caller is the app.
 `Package.swift`, *header*.

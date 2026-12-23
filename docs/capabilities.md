@@ -1,23 +1,25 @@
-# halo — capability table (the sill-migration baseline)
+# halo — capability table (what the sill migration is measured against)
 
-What halo can do before its drawing moves onto sill, so every migration step has
-a fixed thing to be measured against. The rule it serves: **a migration never
-removes a capability.** A row leaves this table only by an explicit decision of
-the maintainer, recorded on the row itself (what was decided, when, and why).
+What halo can do, so every step of its migration onto sill has a fixed thing to be
+measured against. The rule it serves: **a migration never removes a capability.** A
+row leaves or changes in this table only by an explicit decision of the maintainer,
+recorded on the row itself (what was decided, when, and why).
 
-- **Measured at:** halo `main` `59b6a84` (release `v5.0.0`, a sill pin bump, and
-  CI and docs commits), sill pinned at `10.4.0`.
+- **Baseline:** halo `main` `59b6a84` (release `v5.0.0`, a sill pin bump, and CI
+  and docs commits), sill pinned at `10.4.0`. The ring was drawn with AppKit.
 - **How:** read from the source, the tests, `config.schema.json`, `package.sh`
   and the Homebrew formula. **No row was exercised on a Mac for this document**,
-  except where the row says so. A row that a task proves wrong is corrected in
-  that task's pull request.
+  except where the row says so or names what holds it. A row that a task proves
+  wrong is corrected in that task's pull request.
 - **Who reads it:** the task that replaces a part copies the rows of that part
   into its acceptance list. It ports the behaviour into tests before it deletes
   the old implementation, and checks the rows again on the VM gate.
 
 The "Held by" column names what fails today when the row breaks: a test class
-under `Tests`, or `halo-hug`, the driver of capsule's `halo`
-profile. "nothing" means that only a person looking at the screen would notice.
+under `Tests`, or a driver of [capsule](https://github.com/akira-toriyama/capsule),
+which runs halo in a VM: `halo-hug` (the `halo` profile) or `halo-ring` (the
+profile of the same name). "nothing" means that only a person looking at the
+screen would notice.
 
 Terms follow [glossary.md](glossary.md).
 
@@ -28,8 +30,8 @@ Terms follow [glossary.md](glossary.md).
 | The ring is on the frontmost normal window (layer 0) of any app but halo | read from the window list's front-to-back order | `FocusResolverTests`, `halo-hug` |
 | A window smaller than `min-size` on either axis is skipped | the next window in the order gets the ring | `FocusResolverTests` |
 | A window of an app that matches `[exclude].apps` is skipped | `*` / `?` globs on the bundle id, case-insensitive, anchored | `FocusResolverTests`, `GlobMatchTests`, `halo-hug` |
-| No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | `RingDriverTests` |
-| The ring follows a window that moves or resizes | on every MOVE / RESIZE event of the window server | `RingDriverTests` with canned events; `halo-hug` checks a window at rest only |
+| No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | `RingDriverTests`, `halo-ring` |
+| The ring follows a window that moves or resizes | on every MOVE / RESIZE event of the window server | `RingDriverTests` with canned events, `halo-ring` through a drag |
 | The ring moves to the new window on an app switch and on a window switch inside one app | FRONT and REORDER events, each resolved again after 16, 40 and 80 ms | `RingDriverTests` with canned events |
 | A window opened after launch is followed too | a 0.4 s poll subscribes the windows on screen again and re-hugs | `RingDriverTests` checks what a poll does; nothing checks that it runs every 0.4 s |
 
@@ -37,33 +39,33 @@ Terms follow [glossary.md](glossary.md).
 
 | Capability | Notes | Held by |
 |---|---|---|
-| A rounded stroke `pad` points outside the window edge | the centre of the stroke is on that line at any width; circular corners of radius `corner-radius` | `RingGeometryTests` checks the line; nothing checks the corners |
-| `effect` colours the stroke: 16 effects, `random`, `off` | `random` picks one effect each time the config is applied, at launch and on every hot reload | nothing |
-| `effect = "off"` draws the stroke in `color` | the alpha of a `#rrggbbaa` colour is drawn | nothing |
-| `glow` puts a soft shadow in the stroke's colour under it | for every effect and for `off`; blur radius `max(6, 4 × width)` | nothing |
-| `rainbow` rotates its hue; `cycle-colors` loops another effect through its flash palette | one turn per `color-cycle-ms` | nothing |
-| The width breathes between `min-width` and `max-width` | only with both set, `max-width` the larger, and an effect on; same period as the colour | nothing |
-| `width = 0` draws a hairline | AppKit's rule for a zero line width; seen in an offscreen render on 2026-12-22 | nothing |
-| A ring at rest repaints only with the 0.4 s poll | the 30 Hz redraw timer runs only during a flash, a colour cycle, breathing, or with pets. The default config is at rest between focus changes | nothing |
-| The ring keeps moving under the Reduce Motion setting of macOS | halo does not read that setting | nothing |
+| A rounded stroke `pad` points outside the window edge | the centre of the stroke is on that line at any width; circular corners of radius `corner-radius` | `RingGeometryTests`, `RingOverlayTests`, `halo-ring` |
+| `effect` colours the stroke: 16 effects, `random`, `off` | `random` picks one effect each time the config is applied, at launch and on every hot reload | `RingOverlayTests` |
+| `effect = "off"` draws the stroke in `color` | the alpha of a `#rrggbbaa` colour is drawn | `RingOverlayTests`, `halo-ring` |
+| `glow` puts a soft shadow in the stroke's colour under it | for every effect and for `off`; two layers, whose size follows the width of the line | `RingOverlayTests`, `halo-ring` |
+| `rainbow` rotates its hue; `cycle-colors` loops another effect through its flash palette | one turn per `color-cycle-ms` | `RingOverlayTests` |
+| The width breathes between `min-width` and `max-width` | only with both set, `max-width` the larger, and an effect on; same period as the colour | `RingOverlayTests` |
+| `width = 0` draws a line of one pixel | | `RingOverlayTests` |
+| A ring at rest is not repainted | a clock runs only during a flash, a colour cycle, breathing, or with pets, and never while the ring is off the screen. The default config is at rest between focus changes | `halo-ring` by CPU time; `RingOverlayTests` for the ring off the screen |
+| The ring stands still under the Reduce Motion setting of macOS | no flash, no colour cycle, no breathing, and the pets stop. The ring, the sound and the shake stay. The maintainer decided this on 2026-12-22, so that halo follows the setting as facet's grid and rail do; at the baseline halo did not read it | `RingOverlayTests` |
 
 ## 3. The overlay window
 
 | Capability | Notes | Held by |
 |---|---|---|
 | The overlay is the hugged window grown by 24 pt on every side | room for the glow and the pets; `RingGeometry.glowPad` | `RingGeometryTests`, `halo-hug` |
-| Clicks pass through to the window underneath | `ignoresMouseEvents` | nothing |
-| It never takes focus, and halo is never the active app | borderless window, `.accessory` app, no Dock icon | nothing |
-| It floats above normal windows | level `.floating` | nothing |
-| It stays on its own desktop and slides away with it | `.stationary`, `.ignoresCycle`, `.fullScreenAuxiliary`, and not `.canJoinAllSpaces` | nothing |
-| It is ordered in once, when it appears | a move only sets its frame, so it is not raised above other floating windows again | nothing |
+| Clicks pass through to the window underneath | `ignoresMouseEvents` | `RingOverlayTests` checks the property |
+| It never takes focus, and halo is never the active app | a panel that cannot become key, `.accessory` app, no Dock icon | `RingOverlayTests` checks the panel |
+| It floats above normal windows | level `.floating` | `RingOverlayTests` checks the property |
+| It stays on its own desktop and slides away with it | `.stationary`, `.ignoresCycle`, `.fullScreenAuxiliary`, and not `.canJoinAllSpaces` | `RingOverlayTests` checks the property |
+| It is ordered in once, when it appears | a move only sets its frame, so it is not raised above other floating windows again | `RingOverlayTests` |
 | It works on every display | window-server coordinates are flipped against the primary display's height | `RingGeometryTests` checks the flip |
 
 ## 4. Feedback on a focus change
 
 | Capability | Notes | Held by |
 |---|---|---|
-| Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"`; a hot reload does not cut it | `RingDriverTests` checks when it starts, `BorderFXTests` the last two; nothing checks how it looks |
+| Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"`; a hot reload does not cut it | `RingDriverTests` checks when it starts; `RingOverlayTests` and `halo-ring` the rest |
 | Shake: the focused window swings left and right and returns to its exact origin | position only, `shake-amplitude` points, `shake-duration-ms`; not at launch | `ShakeCurveTests` checks the curve, `RingDriverTests` when it starts |
 | The shake picks the ringed window among the app's windows | falls back to the app's focused window; does nothing for a window that Accessibility cannot move | nothing |
 | A focus change by click shakes on release; one that becomes a drag does not shake | the drag threshold is 6 pt of pointer travel | nothing |
@@ -74,9 +76,9 @@ Terms follow [glossary.md](glossary.md).
 
 | Capability | Notes | Held by |
 |---|---|---|
-| `chomp` and `ghost` walk the ring, the first one listed in front | a pet may be listed twice; they trail each other by 24 pt × `pet-scale` | nothing |
-| One lap takes `pet-lap-seconds` at any window size | speed is derived again from the ring's size on every repaint | `PetOrbitTests` |
-| The pets are drawn over the stroke, without its glow | their colours do not follow the effect | nothing |
+| `chomp` and `ghost` walk the ring, the first one listed in front | a pet may be listed twice; they trail each other by 24 pt × `pet-scale` | `RingOverlayTests`, `halo-ring` |
+| One lap takes `pet-lap-seconds` at any window size | speed is derived again from the ring's size on every repaint | `RingOverlayTests`, `halo-ring` |
+| The pets are drawn over the stroke, without its glow | their colours do not follow the effect | `RingOverlayTests` |
 
 ## 6. Input
 
@@ -156,15 +158,15 @@ No route ships a SwiftPM resource bundle, because no target that halo links
 carries resources. The formula and `package.sh` are two separate build paths, so
 every check of "the release works" has to run against both.
 
-## 11. AppKit inventory (where each class goes)
+## 11. AppKit inventory
 
-The AppKit classes and windows in `Sources/Halo` at this baseline, and the task on
-the board ([projects](https://github.com/akira-toriyama/projects)) that moves each.
+halo draws nothing with AppKit. The ring is a SwiftUI view (`RingView`) of sill's
+`AnimatedBorderView` and `LinePetsView`, and its window is sill's `OverlayShell`.
+What `Sources/Halo` still takes from AppKit:
 
-| What | File | Role | Goes to | Task |
-|---|---|---|---|---|
-| `RingView` | `Border.swift` | `NSView` with `draw(_:)`: stroke, glow, pets | sill `AnimatedBorderView` and `LinePetsView` | t-y6x5 |
-| the overlay `NSWindow` | `Border.swift` | borderless click-through window | sill `OverlayShell` | t-y6x5 |
-| `BorderFX`, the 30 Hz redraw timer | `BorderFX.swift`, `Border.swift` | colour, width and flash state; repaint cadence | deleted: the sill views own their clock | t-y6x5 |
-| `HaloDelegate` | `HaloApp.swift` | `NSApplicationDelegate`, no drawing | stays | — |
-| `WindowShake`, `FocusSound` | their own files | Accessibility writes, `NSSound` playback; no drawing | stay | — |
+| What | File | Role |
+|---|---|---|
+| `RingOverlay` | `RingOverlay.swift` | places the window of the `OverlayShell`, and orders it in and out |
+| `HaloDelegate` | `HaloApp.swift` | `NSApplicationDelegate`, no drawing |
+| `WindowList` | `WindowList.swift` | the bundle id of a window's app, from `NSRunningApplication` |
+| `WindowShake`, `FocusSound` | their own files | Accessibility writes, `NSSound` playback; no drawing |
