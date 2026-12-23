@@ -148,7 +148,7 @@ values for `effect`, and the schema accepts 18.
 
 | Route | Built by | What the user gets |
 |---|---|---|
-| Homebrew | `Formula/halo.rb` of `akira-toriyama/homebrew-tap` builds the release tarball with its own install steps. It does not run `package.sh` | `Halo.app` in the keg, with the version stamped and an ad-hoc signature; no `halo` on `PATH` |
+| Homebrew | [the formula](../packaging/homebrew/halo.rb), copied to `akira-toriyama/homebrew-tap` when a release is published, builds the release tarball with its own install steps. It does not run `package.sh` | `Halo.app` in the keg, with the version stamped and an ad-hoc signature; no `halo` on `PATH` |
 | Prebuilt `Halo.zip` | the release workflow runs `package.sh` with `RELEASE_TAG` and zips the app | an ad-hoc signature, not notarized |
 | Local build | `./package.sh`; `./run.sh` also relaunches it with `HALO_DEBUG` on | signed with `$CODESIGN_ID` or `.signing-id`, else ad-hoc |
 
