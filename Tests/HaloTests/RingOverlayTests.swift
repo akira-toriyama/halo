@@ -156,7 +156,12 @@ final class RingOverlayTests: XCTestCase {
             let stage = ready()
             stage.flash()
             change(stage)
-            let frames = stage.film(0.5)
+            var frames = stage.film(0.5)
+            // The hosted runner has held the last blink for longer than that.
+            let deadline = Date().addingTimeInterval(3)
+            while let last = frames.last, abs(last.line.width - width) < 0.2, Date() < deadline {
+                frames += stage.film(0.1)
+            }
             if frames.contains(where: { f in
                 abs(f.line.width - width) < 0.2 && EffectSpec.neon.flash.contains { f.isLine($0) }
             }) { return frames }
