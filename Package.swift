@@ -119,7 +119,7 @@ let package = Package(
                 .product(name: "ConfigSchema", package: "sill"),
                 .product(name: "CLIKit", package: "sill"),
             ]),
-        // The app-side logic that needs AppKit types but no window server.
+        // The ring's pixels and its window. These need a window server.
         .testTarget(name: "HaloTests", dependencies: ["Halo"]),
     ]
 )

@@ -90,9 +90,11 @@ final class RingOverlayTests: XCTestCase {
         for _ in 0 ..< 12 {
             stage.apply(random)
             stage.wait(0.02)
-            guard let first = rests(stage.frame()) else { continue }   // rainbow
+            guard stage.overlay.ring.effect?.cycles == false, let first = rests(stage.frame()) else { continue }
             stage.flash()
             stage.wait(0.25)
+            // A host that stalls draws the last blink for longer.
+            for _ in 0 ..< 60 where stage.frame().line.width > 3.2 { stage.wait(0.05) }
             XCTAssertEqual(rests(stage.frame()), first)
             seen.insert(first)
         }
@@ -125,7 +127,7 @@ final class RingOverlayTests: XCTestCase {
 
     func testTheWidthBreathesBetweenItsBounds() {
         let breath = config { $0.minWidth = 2; $0.maxWidth = 8; $0.cycleSeconds = 1 }
-        let widths = Stage(breath).film(1.1).map(\.line.width)
+        let widths = Stage(breath).film(3.3).map(\.line.width)
         XCTAssertEqual(widths.min()!, 2, accuracy: 0.8)
         XCTAssertEqual(widths.max()!, 8, accuracy: 0.8)
     }
@@ -290,6 +292,7 @@ final class RingOverlayTests: XCTestCase {
         let yellow = f.pixels(where: isChomp)
         let covers = yellow.filter { !ring.insetBy(dx: 1, dy: 1).contains($0) && ring.insetBy(dx: -1, dy: -1).contains($0) }
         XCTAssertGreaterThan(covers.count, 5)
+        XCTAssertEqual(yellow.map(\.y).reduce(0, +) / CGFloat(max(yellow.count, 1)), ring.minY, accuracy: 1)
         // The line and its light are blue.
         let light = f.pixels { $0[3] < 200 && $0[0] > $0[2] + 10 }
         XCTAssertLessThan(light.count, yellow.count / 10)

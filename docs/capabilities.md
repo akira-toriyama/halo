@@ -168,4 +168,5 @@ What `Sources/Halo` still takes from AppKit:
 |---|---|---|
 | `RingOverlay` | `RingOverlay.swift` | places the window of the `OverlayShell`, and orders it in and out |
 | `HaloDelegate` | `HaloApp.swift` | `NSApplicationDelegate`, no drawing |
+| `WindowList` | `WindowList.swift` | the bundle id of a window's app, from `NSRunningApplication` |
 | `WindowShake`, `FocusSound` | their own files | Accessibility writes, `NSSound` playback; no drawing |
