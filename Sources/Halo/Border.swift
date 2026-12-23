@@ -14,7 +14,7 @@ import HaloCore
 //
 // @MainActor: every entry point (the driver, the timers) arrives on the main
 // run loop; the timer / dispatch closures re-enter via
-// `MainActor.assumeIsolated`, the family's pattern (facet's BorderFX).
+// `MainActor.assumeIsolated`, the family's pattern.
 
 @MainActor
 final class BorderController {
