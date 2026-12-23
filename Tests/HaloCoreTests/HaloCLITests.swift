@@ -22,7 +22,7 @@ import Testing
     @Test func emitSchemaPrintsTheCommittedSchemaByteForByte() throws {
         let out = try #require(run(["config", "--emit-schema"]))
         #expect(out.exitCode == 0)
-        #expect(out.stdout == HaloConfig.jsonSchema)
+        #expect(out.stdout == HaloConfig.configSpec.jsonSchema())
         #expect(out.stderr == "")
         // `halo config --emit-schema > config.schema.json` must not grow a
         // second trailing newline (ConfigSchemaDriftTests compares the file).
@@ -54,7 +54,7 @@ import Testing
         #expect(out.stdout.hasPrefix("halo — active-window border for macOS\n"))
         #expect(out.stdout.contains("halo config --emit-schema"))
         #expect(out.stdout.contains("~/.config/halo/config.toml"))
-        #expect(out.stdout.contains("halo never exits 3: none of its commands needs the running agent"))
+        #expect(!out.stdout.contains("\n  3 "))
     }
 
     @Test func domainHelpListsTheVerb() throws {

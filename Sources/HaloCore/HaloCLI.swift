@@ -28,10 +28,6 @@ public enum HaloCLI {
                                 run: emitSchema),
                 ]),
             ],
-            // CLIKit lists the family floor (0, 2, 3) in every help; halo has
-            // no command that needs the running agent, so it never exits 3.
-            exitCodes: [CLIKit.ExitCode.daemonNotRunning:
-                            "halo never exits 3: none of its commands needs the running agent"],
             footer: """
             CONFIG
               ~/.config/halo/config.toml is the single source of truth, hot-reloaded
@@ -48,6 +44,6 @@ public enum HaloCLI {
     /// which appends a newline: the schema already ends with one.
     @MainActor
     static func emitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: HaloConfig.jsonSchema)
+        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: HaloConfig.configSpec.jsonSchema())
     }
 }

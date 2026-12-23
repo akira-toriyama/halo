@@ -29,7 +29,7 @@ Terms follow [glossary.md](glossary.md).
 |---|---|---|
 | The ring is on the frontmost normal window (layer 0) of any app but halo | read from the window list's front-to-back order | `FocusResolverTests`, `halo-hug` |
 | A window smaller than `min-size` on either axis is skipped | the next window in the order gets the ring | `FocusResolverTests` |
-| A window of an app that matches `[exclude].apps` is skipped | `*` / `?` globs on the bundle id, case-insensitive, anchored | `FocusResolverTests`, `GlobMatchTests`, `halo-hug` |
+| A window of an app that matches `[exclude].apps` is skipped | `*` / `?` globs on the bundle id, case-insensitive, anchored | `FocusResolverTests`, `ConfigDecodeTests`, `halo-hug`; the globs, `GlobTests` in sill |
 | No window qualifies: the ring disappears | it comes back, and flashes, with the next window that qualifies | `RingDriverTests`, `halo-ring` |
 | The ring follows a window that moves or resizes | on every MOVE / RESIZE event of the window server | `RingDriverTests` with canned events, `halo-ring` through a drag |
 | The ring moves to the new window on an app switch and on a window switch inside one app | FRONT and REORDER events, each resolved again after 16, 40 and 80 ms | `RingDriverTests` with canned events |
@@ -128,10 +128,11 @@ halo reads `~/.config/halo/config.toml`. The template is
 | Capability | Notes | Held by |
 |---|---|---|
 | Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug`; `RingDriverTests` checks the last part |
-| A wrong key or value never stops halo | an unknown key or effect, a wrong type and a colour that does not parse keep the default (a fraction in `color-cycle-ms` is reported as a wrong type, but used); a number out of range is clamped; an unknown pet and a line that is not TOML are dropped | `ConfigDecodeTests`, `ConfigValidateTests`; nothing checks a wrong type |
-| The log reports those problems in `config: …` lines | an unknown pet and a number out of range are each reported twice, and of several lines that are not TOML only one is named, not always the first. Nothing is logged for an unknown table, a key above the first table header, or a colour that does not parse. Seen on 2026-12-22 by calling `HaloConfig.warnSchemaViolations` and `HaloConfig.parse` | `ConfigValidateTests` counts the violations; nothing checks the lines |
-| `effect` and `line-pets` accept a name in any case | the log still reports a name that is not in lower case (seen in the same run) | `ConfigDecodeTests` |
-| No config file, or one with no known key: every default | | `ConfigDecodeTests` checks the second |
+| A wrong key or value never stops halo | an unknown key or effect, a wrong type, a fraction in `color-cycle-ms` and a colour that does not parse keep the default; a number out of range is clamped; an unknown pet is dropped. At the baseline the fraction was reported and used | `ConfigDecodeTests` |
+| A file that is not TOML, or cannot be read, is refused as a whole | the settings in use stay until the file is fixed; at launch they are the defaults. sill's `ConfigFile` does this for every app that loads its config through it (decided on 2026-12-15). At the baseline halo dropped the line that is not TOML and used the others, and a file that could not be read brought the defaults back | `BorderControllerTests`, `ConfigDecodeTests` |
+| The log reports each problem once, in a `config: …` line with its place in the file | the line and the column, or the line alone for one that is not TOML. An unknown table, a key above the first table header and a colour that does not parse are reported too, which they were not at the baseline. Of several lines that are not TOML, one is named | `ConfigReportTests` |
+| `effect` and `line-pets` accept a name in any case | the log does not report it; the editor marks it, because JSON Schema cannot ignore case | `ConfigDecodeTests`, `ConfigReportTests` |
+| No config file, or one with no known key: every default | also when the file is deleted while halo runs | `BorderControllerTests`, `ConfigDecodeTests` |
 
 Known drift at this baseline: the README and the comments of `config.toml` list 8
 values for `effect`, and the schema accepts 18.
