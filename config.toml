@@ -9,9 +9,10 @@
 #
 # Edits apply LIVE — halo watches this file and hot-reloads it once the
 # save settles, no restart needed. Unknown / malformed keys keep their
-# default, so a typo can't break the ring — and /tmp/halo.log says what
-# was dropped or clamped. Keys must sit under their [section] header; a
-# key above the first header is ignored.
+# default, so a typo can't break the ring. A file that is not valid TOML
+# is ignored as a whole: halo keeps the settings in use, or starts on the
+# defaults. /tmp/halo.log names each mistake with its line. Keys must sit
+# under their [section] header; a key above the first header is ignored.
 
 [border]
 # Effect palette layered on the ring (mirrors facet's [border] effect):

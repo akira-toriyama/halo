@@ -33,7 +33,11 @@ enum HaloApp {
         // completion/validation just works (idempotent; writes only on change,
         // and the config watcher ignores a sibling of config.toml, so no
         // hot-reload churn). Best-effort — never blocks start.
-        HaloConfig.installSchema()
+        do {
+            try HaloConfig.file.installSchema()
+        } catch {
+            log.line("config: cannot write the schema for the editor: \(error.localizedDescription)")
+        }
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)        // LSUIElement: agent, no Dock icon

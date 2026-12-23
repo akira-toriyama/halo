@@ -103,7 +103,7 @@ final class RingOverlayTests: XCTestCase {
 
     /// One turn of the hue takes `color-cycle-ms`.
     func testRainbowTurnsOncePerCycle() {
-        let stage = Stage(config { $0.effect = "rainbow"; $0.cycleSeconds = 4 })
+        let stage = Stage(config { $0.effect = "rainbow"; $0.colorCycleMs = 4000 })
         func hue(_ f: Frame) -> Double {
             let c = HexColor(f.line.rgb)
             return Double(NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1).hueComponent)
@@ -118,7 +118,7 @@ final class RingOverlayTests: XCTestCase {
 
     func testCycleColoursLoopsAnEffectAndItRestsWithout() {
         for cycles in [true, false] {
-            let stage = Stage(config { $0.effect = "neon"; $0.cycleColors = cycles; $0.cycleSeconds = 2 })
+            let stage = Stage(config { $0.effect = "neon"; $0.cycleColors = cycles; $0.colorCycleMs = 2000 })
             stage.wait(0.2)
             let seen = Set(stage.film(0.5).map(\.line.rgb))
             if cycles { XCTAssertGreaterThan(seen.count, 3) } else { XCTAssertEqual(seen.count, 1) }
@@ -126,7 +126,7 @@ final class RingOverlayTests: XCTestCase {
     }
 
     func testTheWidthBreathesBetweenItsBounds() {
-        let breath = config { $0.minWidth = 2; $0.maxWidth = 8; $0.cycleSeconds = 1 }
+        let breath = config { $0.minWidth = 2; $0.maxWidth = 8; $0.colorCycleMs = 1000 }
         let widths = Stage(breath).film(3.3).map(\.line.width)
         XCTAssertEqual(widths.min()!, 2, accuracy: 0.8)
         XCTAssertEqual(widths.max()!, 8, accuracy: 0.8)
@@ -141,7 +141,7 @@ final class RingOverlayTests: XCTestCase {
             { $0.minWidth = 2; $0.maxWidth = 8; $0.effect = "off" },
         ]
         for change in still {
-            let stage = Stage(config { $0.width = 4; $0.cycleSeconds = 1; change(&$0) })
+            let stage = Stage(config { $0.width = 4; $0.colorCycleMs = 1000; change(&$0) })
             stage.wait(0.1)
             for f in stage.film(0.4) { XCTAssertEqual(f.line.width, 4, accuracy: 0.1) }
         }
@@ -252,7 +252,7 @@ final class RingOverlayTests: XCTestCase {
             ("pets", { $0.linePets = [.chomp, .ghost] }),
         ]
         for (what, change) in moving {
-            let stage = Stage(config { $0.cycleSeconds = 1; change(&$0) }, reduceMotion: true)
+            let stage = Stage(config { $0.colorCycleMs = 1000; change(&$0) }, reduceMotion: true)
             stage.wait(0.1)
             let calm = stage.frame()
             XCTAssertGreaterThan(calm.line.width, 1.5, what)

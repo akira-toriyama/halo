@@ -326,36 +326,39 @@ serves both launch and reload, so every tunable lands the same way.
 `Sources/Halo/Border.swift`, *reloadConfig()*.
 
 **the spec** — `configSpec`, one declarative `ConfigSchema.Spec<HaloConfig>` that
-drives the decode, the emitted JSON Schema AND the load-time validate. The point
-is that a key cannot exist in the parser but be missing from the schema, or vice
-versa, and that what taplo flags inside a `[section]` is what the log reports
-(an unknown top-level section is flagged by the editor only — the validator
-walks known sections). Its
-enum domains come from sill's `canonicalEffectNames` / `canonicalLinePetNames`
-rather than being restated. `Sources/HaloCore/HaloConfig+Spec.swift`, *configSpec*.
+drives the decode, the emitted JSON Schema AND the report of what is wrong with
+the file. The point is that a key cannot exist in the parser but be missing from
+the schema, or vice versa. The log and taplo judge by the same declaration and
+differ in two places: only the log reports a colour that does not parse, and only
+taplo marks a name in another case, which halo accepts. The enum domains come
+from sill's `canonicalEffectNames` and `LinePet` rather than being restated. `Sources/HaloCore/HaloConfig+Spec.swift`, *configSpec*.
 
 **schema sidecar** — `config.schema.json`, written next to the user's config on
 launch so editor completion and validation just work. Idempotent, writes only on
 change, and the hot-reload watcher decides a change by what `config.toml` itself
 resolves to, so a sibling written next to it is not one — refreshing it cannot
 cause reload churn.
-`Sources/HaloCore/HaloConfig+Spec.swift`, *installSchema()*.
+`Sources/Halo/HaloApp.swift`, *main()*; sill's `ConfigFile` writes it.
 
 **clamp-to-default** — the config error policy: an unknown or malformed key keeps
 its default rather than failing, and an out-of-range number is clamped to the
 schema's own `min` / `max` (every bound the editor sees is a bound the decode
-enforces). A typo can never break the ring — but it is never silent either: on
-every load *validate* runs first (over the strict parse, or over what the
-lenient scanner salvaged when the strict parser refuses the file — that
-refusal is logged too) and each violation lands as one `config: …` line in
-/tmp/halo.log, and each clamp logs what it wrote and the accepted range. Note this is the OPPOSITE of the argv policy below, and
-deliberately so — a config is edited live by a human, argv is not.
-`Sources/HaloCore/HaloConfig.swift`, *load()* / *warnSchemaViolations(_:)*.
+enforces). A typo can never break the ring — but it is never silent either: each
+problem lands as one `config: …` line in /tmp/halo.log, with its line and column
+in the file. This is the OPPOSITE of the argv policy below, and deliberately so —
+a config is edited live by a human, argv is not.
+`Sources/HaloCore/HaloConfig+Spec.swift`, *configSpec*.
+
+**refused file** — a `config.toml` that is not TOML, or that cannot be read. None
+of it is used: a hot-reload keeps the settings in use, and a launch runs on the
+defaults. Dropping only the bad line would run halo on a config nobody wrote: a
+`[shake` without its `]` would put `shake = false` in the table above it.
+`Sources/Halo/Border.swift`, *readConfig()*.
 
 **glob** — the anchored, case-insensitive `*` / `?` match used by
 `[exclude].apps`. The same grammar wand's exclusion list documents, so one
-exclusion list reads the same family-wide. `Sources/HaloCore/HaloConfig.swift`,
-*globMatch(_:_:)*.
+exclusion list reads the same family-wide. sill's `Glob` has the match;
+`Sources/HaloCore/HaloConfig.swift`, *isExcluded(bundleID:)*.
 
 **no silent fallback** — the argv policy: any argument the grammar does not
 hold (`config --emit-schema`, `--help` / `-h`, `--version` / `-V`) exits **2**,

@@ -92,6 +92,9 @@
       "description" : "Bundle IDs that never get a ring.",
       "properties" : {
         "apps" : {
+          "default" : [
+
+          ],
           "description" : "Bundle-id globs (`*` / `?`), e.g. \"com.apple.finder\", \"*chrome*\"; `[]` = none.",
           "items" : {
             "type" : "string"
@@ -106,6 +109,9 @@
       "description" : "Line-pets: arcade sprites that orbit the ring (opt-in, no permission).",
       "properties" : {
         "line-pets" : {
+          "default" : [
+
+          ],
           "description" : "Pets orbiting the ring; `[]` = off. e.g. [\"chomp\", \"ghost\"].",
           "items" : {
             "enum" : [

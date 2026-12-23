@@ -1,3 +1,4 @@
+import ConfigSchema // sill: ConfigFile — reads, checks and decodes config.toml
 import FileWatch    // sill: FileWatcher — the config.toml hot-reload trigger
 import Foundation
 import HaloCore
@@ -18,6 +19,7 @@ import HaloCore
 
 @MainActor
 final class BorderController {
+    private let file: ConfigFile<HaloConfig>
     private var cfg: HaloConfig
     private let driver: RingDriver
     private var safetyNet: Timer?
@@ -32,11 +34,12 @@ final class BorderController {
     /// The config as last applied (launch or hot-reload).
     var config: HaloConfig { cfg }
 
-    init(events: any WindowEventSource, windows: any WindowSource) {
-        let config = HaloConfig.load()
-        self.cfg = config
+    init(events: any WindowEventSource, windows: any WindowSource,
+         file: ConfigFile<HaloConfig> = HaloConfig.file) {
+        self.file = file
+        self.cfg = file.seed
         self.driver = RingDriver(
-            config: config, events: events, windows: windows,
+            config: file.seed, events: events, windows: windows,
             selfPID: ProcessInfo.processInfo.processIdentifier,
             schedule: { ms, body in
                 DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) {
@@ -45,17 +48,22 @@ final class BorderController {
             })
 
         driver.perform = { [weak self] in self?.perform($0) }
-        applyConfig(config)
+        if let config = readConfig() {
+            applyConfig(config)
+        } else {
+            log.line("config: running on the defaults until the file is fixed")
+            applyConfig(file.seed)
+        }
 
         // FileWatcher follows the PATH: an in-place write, an editor's atomic
         // replace, a delete and re-create, a missing `~/.config/halo/` that
         // appears later and a symlinked config are all seen, and a sibling
         // written next to it (the schema sidecar) is not a change — each one
         // pinned by sill's FileWatcherTests. Its trailing debounce (150 ms by
-        // default) hands `load()` the file once the save has settled. The
+        // default) hands `readConfig()` the file once the save has settled. The
         // transitions it traces are debug detail; the reload is the
         // operational line.
-        let watcher = FileWatcher(path: HaloConfig.configFilePath,
+        let watcher = FileWatcher(path: file.path,
                                   trace: { log.debug("config watch: \($0)") }) { [weak self] in
             self?.reloadConfig()
         }
@@ -74,6 +82,14 @@ final class BorderController {
         safetyNet = timer
     }
 
+    /// Read config.toml, and say in the log what is wrong with it. nil when the
+    /// file is refused as a whole: it cannot be read, or it is not TOML.
+    private func readConfig() -> HaloConfig? {
+        let load = file.load()
+        for line in load.messages { log.line("config: \(line)") }
+        return load.root
+    }
+
     /// (Re)apply a config to driver / ring / shake / sound. One path for
     /// both launch and hot-reload, so every tunable lands the same way.
     private func applyConfig(_ c: HaloConfig) {
@@ -86,10 +102,14 @@ final class BorderController {
     }
 
     /// Hot-reload: re-read + re-apply config.toml. `configWatcher` calls it
-    /// once a change to the file has settled.
-    private func reloadConfig() {
+    /// once a change to the file has settled. A refused file changes nothing.
+    func reloadConfig() {
         log.line("config changed → hot-reload")
-        applyConfig(HaloConfig.load())
+        guard let config = readConfig() else {
+            log.line("config: keeping the settings in use until the file is fixed")
+            return
+        }
+        applyConfig(config)
         // If shake was just turned on but Accessibility isn't granted,
         // fire() would silently no-op — say so (grant takes effect live,
         // no restart, since fire() re-checks trust each time).

@@ -22,7 +22,7 @@ import Testing
     @Test func emitSchemaPrintsTheCommittedSchemaByteForByte() throws {
         let out = try #require(run(["config", "--emit-schema"]))
         #expect(out.exitCode == 0)
-        #expect(out.stdout == HaloConfig.jsonSchema)
+        #expect(out.stdout == HaloConfig.configSpec.jsonSchema())
         #expect(out.stderr == "")
         // `halo config --emit-schema > config.schema.json` must not grow a
         // second trailing newline (ConfigSchemaDriftTests compares the file).
