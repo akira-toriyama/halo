@@ -16,14 +16,14 @@
 //   HaloCore   pure logic: config decode + schema (ConfigSchema), the
 //              focus resolve over window snapshots, the driver that turns
 //              window events into ring actions, overlay ↔ ring geometry,
-//              the shake curve, pet orbit speed, the process `log` (sill
-//              LogKit). No AppKit, no SkyLight, no AX. Fully testable.
+//              the shake curve, the process `log` (sill LogKit). No AppKit,
+//              no SkyLight, no AX. Fully testable.
 //
 //   Halo       executable: @main, the private-SkyLight event seam, the
-//              window-list read, the overlay window + ring view, BorderFX
-//              (NSColor materialization over sill's clockless resolve), the
-//              AX focus-shake, the focus-sound, the config.toml hot-reload
-//              (sill FileWatch). The ONLY module that imports AppKit.
+//              window-list read, the ring (sill's overlay window with its
+//              border and pets in it), the AX focus-shake, the focus-sound,
+//              the config.toml hot-reload (sill FileWatch). The ONLY module
+//              that imports AppKit and SwiftUI.
 //
 // Tests live under Tests/HaloCoreTests and Tests/HaloTests.
 
@@ -42,31 +42,27 @@ let package = Package(
         .library(name: "HaloCore", targets: ["HaloCore"]),
     ],
     dependencies: [
-        // sill — the swift app family's shared theming library. The app
-        // consumes the dynamic `Effects` atom: the border-effect catalog
-        // (neon/cyber/vapor/kawaii/rainbow/chomp), the clockless
-        // `resolveBorder`, and the shared `drawLinePets` (orbiting pets).
-        // HaloCore links only the pure `Palette` vocabulary
+        // sill — the swift app family's shared library. The app draws the
+        // ring with it (`ThemeKitUI`, `Effects`, `PaletteKit`). HaloCore
+        // links only the modules without AppKit: the `Palette` vocabulary
         // (canonicalEffectNames / canonicalLinePetNames, parseColorToken,
-        // HexColor, LinePet) — Effects imports AppKit, so it stays out of
-        // Core. No PaletteKit: halo draws only a ring, so it needs the
-        // effect DATA, not a resolved text/bg theme palette.
+        // HexColor, LinePet), `ScreenCoords`, `ConfigSchema`, `LogKit` and
+        // `CLIKit`.
         //
         // Swap to `.package(path: "../sill")` for atomic local sill+halo
         // editing during dev; the committed form pins the published tag.
         // `.upToNextMinor` off the current major, the same pin shape as the
         // rest of the family. `ConfigSchema` drives BOTH the config.toml
         // decode AND the JSON Schema emitted for taplo completion
-        // (`halo config --emit-schema`); sill's ThemeKitUI churn reaches none of the
-        // products halo links. 10.0.0 is the floor because it ships the
-        // grammar-table `CLIKit` (sill#246) halo's command line is declared
-        // in; `FileWatch` (sill#244), the hot-reload trigger, came in 9.1.0.
+        // (`halo config --emit-schema`). 11.2.0 is the floor because its
+        // `AnimatedBorderView` stops its clock while nothing on the ring
+        // moves, and can glow without an effect (sill#271).
         //
         // COUPLED with swift-toml-edit below: sill >= 8.1.0 requires
         // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — bumping either
         // alone fails to resolve, so they move together in one commit.
         // Dependabot ignores akira-toriyama/*, so nothing else warns.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "10.4.0")),
+        .package(url: "https://github.com/akira-toriyama/sill", revision: "4ef6acc"),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module halo reads config with (`Toml.parseFlat`,
         // the sole call site); the module name is unchanged so `import Toml`
@@ -92,12 +88,18 @@ let package = Package(
                 // CLIKit: the family's command-line grammar. `HaloCLI`
                 // declares halo's one table; the executable dispatches it.
                 .product(name: "CLIKit", package: "sill"),
+                // ScreenCoords: window-server bounds → AppKit frames.
+                .product(name: "ScreenCoords", package: "sill"),
             ]),
         .executableTarget(
             name: "Halo",
             dependencies: [
                 "HaloCore",
                 .product(name: "Effects", package: "sill"),
+                // The ring itself: OverlayShell, AnimatedBorderView and
+                // LinePetsView, in a palette from PaletteKit.
+                .product(name: "ThemeKitUI", package: "sill"),
+                .product(name: "PaletteKit", package: "sill"),
                 // FileWatch: the config-file watcher that triggers the
                 // config.toml hot-reload (BorderController).
                 .product(name: "FileWatch", package: "sill"),

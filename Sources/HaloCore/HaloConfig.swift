@@ -23,7 +23,7 @@ public struct HaloConfig: Sendable {
     public var width: CGFloat       = 3
     public var cycleSeconds: CGFloat = 6          // rainbow / cycle-colors / breath period
                                                    // (config key is `color-cycle-ms`; stored in
-                                                   //  seconds because the 30 Hz tick divides by it)
+                                                   //  the seconds that sill's border takes)
     public var cycleColors: Bool    = false       // loop a non-rainbow effect through its flash palette
     public var minWidth: CGFloat?   = nil         // set both min/max (max>min) → width breathes
     public var maxWidth: CGFloat?   = nil

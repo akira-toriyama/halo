@@ -84,6 +84,10 @@ Keys mirror facet's `[border]` surface:
   its own colour). The shared sill drawing — facet's tree and wand's cards
   grow the same pets.
 
+With Reduce Motion on (System Settings → Accessibility), the ring stands
+still: no flash, no colour cycle, no breathing, and the pets stop. The
+shake and the sound stay.
+
 Unknown or malformed keys are ignored and keep the default. Edits apply
 **live** — halo watches `config.toml` and hot-reloads it once a save
 settles, no restart.

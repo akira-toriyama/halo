@@ -38,9 +38,9 @@ parse しない。`HaloCLITests` がすべての経路を解決する。
 - **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台（設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)）。`HaloCore` が使うのは、
   `Palette`（色・effect 名・pet の純粋な語彙）、`ConfigSchema`（decode と、`config --emit-schema` の裏にある taplo の
-  schema）、`LogKit`（プロセスの `log`: /tmp/halo.log。`HALO_DEBUG` で切り替える）、`CLIKit`（コマンドラインの文法）。
-  実行ファイルの `Halo` は、これに `Effects`（border の解決、pet の描画、`NSColor` の橋渡し）と `FileWatch`
-  （config.toml の hot reload のきっかけ）を加える。
+  schema）、`LogKit`（プロセスの `log`: /tmp/halo.log。`HALO_DEBUG` で切り替える）、`CLIKit`（コマンドラインの文法）、
+  `ScreenCoords`（CG の座標から AppKit の座標への変換）。実行ファイルの `Halo` は、これに `ThemeKitUI`（輪の窓・枠・pet）、
+  `Effects`（effect の表）、`PaletteKit`（枠に渡す色）、`FileWatch`（config.toml の hot reload のきっかけ）を加える。
 
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、
   toml_edit の Swift への移植）。halo は config.toml の parse に使う。

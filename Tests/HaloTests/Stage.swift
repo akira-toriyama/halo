@@ -1,35 +1,46 @@
 import AppKit
+import HaloCore
+import SwiftUI
+import ThemeKitUI
 import XCTest
 @testable import Halo
-import HaloCore
 
 /// A `RingOverlay` far off the screen, and the pixels it draws. Points are the
 /// overlay's own, y down from its top-left corner.
+///
+/// The view of the overlay is drawn in a window of the stage, where the test
+/// says whether Reduce Motion is on: it is on on the hosted runner, and
+/// SwiftUI's public environment cannot set it.
 @MainActor
 final class Stage {
     let overlay = RingOverlay()
+    private let shown = OverlayShell(level: .floating, rootView: AnyView(EmptyView()))
+    private let reduceMotion: Bool
     /// The size of the hugged window; the overlay is 24 pt larger on every side.
     let size: CGSize
 
-    init(_ config: HaloConfig, size: CGSize = CGSize(width: 300, height: 200)) {
+    init(_ config: HaloConfig, size: CGSize = CGSize(width: 300, height: 200), reduceMotion: Bool = false) {
         self.size = size
-        overlay.apply(config)
-        overlay.hug(CGRect(origin: CGPoint(x: -5000, y: 100), size: size))
+        self.reduceMotion = reduceMotion
+        apply(config)
+        hug()
     }
 
-    func apply(_ config: HaloConfig) { overlay.apply(config) }
-    func flash() { overlay.flash() }
+    func apply(_ config: HaloConfig) { overlay.apply(config); sync() }
+    func hug() { overlay.hug(CGRect(origin: CGPoint(x: -5000, y: 100), size: size)); sync() }
+    func hide() { overlay.hide(); sync() }
+    func flash() { overlay.flash(); sync() }
+
+    /// In the order of `RingOverlay.hug`: the window first, then what it shows.
+    private func sync() {
+        if overlay.window.isVisible { shown.show(at: overlay.window.frame) } else { shown.hide() }
+        shown.rootView = AnyView(overlay.ring.environment(\._accessibilityReduceMotion, reduceMotion))
+    }
 
     func wait(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 
     /// What is drawn now, and when that was.
-    func frame() -> Frame {
-        let view = overlay.window.contentView!
-        view.layoutSubtreeIfNeeded()
-        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-        view.cacheDisplay(in: view.bounds, to: rep)
-        return Frame(rep.cgImage!, points: view.bounds.size)
-    }
+    func frame() -> Frame { Frame(of: shown.panel) }
 
     /// The frames of the next `seconds`.
     func film(_ seconds: TimeInterval) -> [Frame] {
@@ -50,6 +61,16 @@ struct Frame {
     let w: Int, h: Int
     let px: [UInt8]
     var scale: CGFloat { CGFloat(w) / points.width }
+
+    /// What a window shows now, on the screen or off it.
+    @MainActor
+    init(of window: NSWindow) {
+        let view = window.contentView!
+        view.layoutSubtreeIfNeeded()
+        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: rep)
+        self.init(rep.cgImage!, points: view.bounds.size)
+    }
 
     init(_ image: CGImage, points: CGSize) {
         let (w, h) = (image.width, image.height)

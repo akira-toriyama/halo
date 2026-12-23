@@ -43,7 +43,8 @@ final class RingOverlayTests: XCTestCase {
                 path.lineWidth = k.width
                 path.stroke()
             }
-            XCTAssertLessThanOrEqual(drawn.difference(from: want), 12, "\(k)")
+            // Curved edges are smoothed a little differently by each renderer.
+            XCTAssertLessThanOrEqual(drawn.difference(from: want), 32, "\(k)")
         }
     }
 
@@ -97,17 +98,17 @@ final class RingOverlayTests: XCTestCase {
 
     /// One turn of the hue takes `color-cycle-ms`.
     func testRainbowTurnsOncePerCycle() {
-        let stage = Stage(config { $0.effect = "rainbow"; $0.cycleSeconds = 2 })
+        let stage = Stage(config { $0.effect = "rainbow"; $0.cycleSeconds = 4 })
         func hue(_ f: Frame) -> Double {
             let c = HexColor(f.line.rgb)
             return Double(NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1).hueComponent)
         }
         stage.wait(0.2)
         let a = stage.frame()
-        stage.wait(0.5)
+        stage.wait(1)
         let b = stage.frame()
         let turned = (hue(b) - hue(a) + 1).truncatingRemainder(dividingBy: 1)
-        XCTAssertEqual(turned, b.time.timeIntervalSince(a.time) / 2, accuracy: 0.08)
+        XCTAssertEqual(turned, b.time.timeIntervalSince(a.time) / 4, accuracy: 0.08)
     }
 
     func testCycleColoursLoopsAnEffectAndItRestsWithout() {
@@ -143,24 +144,27 @@ final class RingOverlayTests: XCTestCase {
 
     // MARK: - The flash
 
-    /// Film a flash. A host that stalls for the 167 ms of a flash shows none of
-    /// it, so up to three are filmed; `restart` runs before each.
-    private func filmAFlash(_ stage: Stage, during change: () -> Void = {},
-                            restart: () -> Void = {}) -> [Frame] {
-        for _ in 0 ..< 3 {
-            restart()
+    /// Film a flash that shows a blink on a line of `width`. A host that stalls
+    /// for the 167 ms of a flash shows none of it, so up to five are filmed,
+    /// each on the stage that `ready` sets.
+    private func filmAFlash(width: CGFloat = 4.5, during change: (Stage) -> Void = { _ in },
+                            ready: () -> Stage) -> [Frame] {
+        for _ in 0 ..< 5 {
+            let stage = ready()
             stage.flash()
-            change()
-            let frames = stage.film(0.6)
-            if Set(frames.map(\.line.rgb)).count > 2 { return frames }
+            change(stage)
+            let frames = stage.film(0.5)
+            if frames.contains(where: { f in
+                abs(f.line.width - width) < 0.2 && EffectSpec.neon.flash.contains { f.isLine($0) }
+            }) { return frames }
         }
-        XCTFail("no flash in three")
+        XCTFail("no blink on a line of \(width) pt in five flashes")
         return []
     }
 
     func testAFlashBlinksThroughThePaletteAndSettles() {
         let stage = Stage(config())
-        let frames = filmAFlash(stage)
+        let frames = filmAFlash { stage }
         for f in frames where abs(f.line.width - 3) > 0.1 {
             XCTAssertEqual(f.line.width, 4.5, accuracy: 0.1)
             XCTAssertTrue(EffectSpec.neon.flash.contains { f.isLine($0) }, String(f.line.rgb, radix: 16))
@@ -180,30 +184,70 @@ final class RingOverlayTests: XCTestCase {
     func testAReloadDuringAFlashDoesNotCutIt() {
         let stage = Stage(config())
         let wide = config { $0.effect = "cyber"; $0.width = 8 }
-        let frames = filmAFlash(stage, during: { stage.apply(wide) }, restart: {
+        let frames = filmAFlash(width: 9.5, during: { $0.apply(wide) }) {
             stage.apply(config())
             stage.wait(0.1)
-        })
-        XCTAssertTrue(frames.contains { f in abs(f.line.width - 9.5) < 0.2 && EffectSpec.neon.flash.contains { f.isLine($0) } },
-                      "the burst goes on, on the new width")
+            return stage
+        }
         XCTAssertEqual(frames.last?.line.width ?? 0, 8, accuracy: 0.1)
         XCTAssertTrue(frames.last?.isLine(EffectSpec.cyber.steady) ?? false)
     }
 
     /// The driver hugs and flashes in one turn, at launch and when the ring
-    /// comes back.
-    func testTheRingFlashesAsItAppears() {
-        var stage: Stage!
-        _ = { stage = Stage(config()) }()
-        let launch = filmAFlash(stage, restart: { stage = Stage(config()) })
-        XCTAssertFalse(launch.isEmpty)
-        let bounds = CGRect(origin: CGPoint(x: -5000, y: 100), size: stage.size)
-        let back = filmAFlash(stage, restart: {
-            stage.overlay.hide()
+    /// comes back. On the overlay's own window, since the order in which it
+    /// shows the window and the ring decides whether the flash is cut.
+    func testTheRingFlashesInFullAsItAppears() throws {
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "this Mac shows no flash")
+        var overlay = RingOverlay()
+        /// From the first frame of the flash to the last, the longest of three:
+        /// a host that stalls hides an end of it.
+        func longestFlash(ready: () -> Void) -> TimeInterval {
+            (0 ..< 3).map { _ in
+                ready()
+                overlay.hug(CGRect(x: -5000, y: 100, width: 300, height: 200))
+                overlay.flash()
+                var wide: [Date] = []
+                let end = Date().addingTimeInterval(0.4)
+                while Date() < end {
+                    let frame = Frame(of: overlay.window)
+                    if frame.line.width > 4 { wide.append(frame.time) }
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                }
+                return wide.last.map { $0.timeIntervalSince(wide[0]) } ?? 0
+            }.max()!
+        }
+        let launch = longestFlash {
+            overlay.hide()
+            overlay = RingOverlay()
+            overlay.apply(config())
+        }
+        XCTAssertEqual(launch, 0.167, accuracy: 0.05)
+        let back = longestFlash {
+            overlay.hide()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertEqual(back, 0.167, accuracy: 0.05)
+        overlay.hide()
+    }
+
+    // MARK: - Reduce Motion
+
+    /// macOS asks for less motion: the ring stays, and nothing on it moves.
+    func testReduceMotionHoldsTheRingStill() {
+        let moving: [(String, (inout HaloConfig) -> Void)] = [
+            ("rainbow", { $0.effect = "rainbow" }),
+            ("cycle-colors", { $0.cycleColors = true }),
+            ("breath", { $0.minWidth = 2; $0.maxWidth = 8 }),
+            ("pets", { $0.linePets = [.chomp, .ghost] }),
+        ]
+        for (what, change) in moving {
+            let stage = Stage(config { $0.cycleSeconds = 1; change(&$0) }, reduceMotion: true)
             stage.wait(0.1)
-            stage.overlay.hug(bounds)
-        })
-        XCTAssertFalse(back.isEmpty)
+            let calm = stage.frame()
+            XCTAssertGreaterThan(calm.line.width, 1.5, what)
+            stage.flash()
+            for f in stage.film(0.3) { XCTAssertEqual(f.difference(from: calm), 0, what) }
+        }
     }
 
     // MARK: - The pets
@@ -269,7 +313,7 @@ final class RingOverlayTests: XCTestCase {
     }
 
     /// A move must not raise the ring over another floating window again.
-    func testAMoveDoesNotRaiseTheOverlay() {
+    func testAMoveDoesNotRaiseTheOverlay() throws {
         let overlay = RingOverlay()
         overlay.hug(CGRect(x: -5000, y: 100, width: 300, height: 200))
         let above = NSWindow(contentRect: CGRect(x: -5000, y: 100, width: 100, height: 100), styleMask: [.borderless],
@@ -279,10 +323,20 @@ final class RingOverlayTests: XCTestCase {
         above.orderFrontRegardless()
         defer { above.orderOut(nil); overlay.hide() }
         overlay.hug(CGRect(x: -4990, y: 110, width: 300, height: 200))
-        let rows = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-        let order = rows.compactMap { $0[kCGWindowNumber as String] as? Int }
-        let (a, o) = (order.firstIndex(of: above.windowNumber), order.firstIndex(of: overlay.window.windowNumber))
-        XCTAssertNotNil(a)
-        XCTAssertLessThan(a ?? .max, o ?? -1)
+        // Front to back.
+        let order = try XCTUnwrap(NSWindow.windowNumbers()).map(\.intValue)
+        let numbers = [above.windowNumber, overlay.window.windowNumber]
+        XCTAssertEqual(order.filter(numbers.contains), numbers)
+    }
+    /// Pets never rest, but a ring that is not on the screen must.
+    func testAHiddenRingCostsNothing() {
+        let stage = Stage(config { $0.linePets = [.chomp] })
+        stage.wait(0.2)
+        stage.hide()
+        stage.wait(0.2)
+        let (cpu, from) = (clock(), Date())
+        stage.wait(0.6)
+        let share = Double(clock() - cpu) / Double(CLOCKS_PER_SEC) / Date().timeIntervalSince(from)
+        XCTAssertLessThan(share, 0.1, "of a core")
     }
 }
