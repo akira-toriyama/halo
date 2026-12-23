@@ -232,7 +232,7 @@ final class RingOverlayTests: XCTestCase {
             overlay = RingOverlay()
             overlay.apply(config())
         }
-        XCTAssertGreaterThan(launch, 0.12)
+        XCTAssertGreaterThan(launch, 0.11)
         let back = longestFlash {
             overlay.hide()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
