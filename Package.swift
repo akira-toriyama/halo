@@ -45,42 +45,26 @@ let package = Package(
         // sill — the swift app family's shared library. The app draws the
         // ring with it (`ThemeKitUI`, `Effects`, `PaletteKit`). HaloCore
         // links only the modules without AppKit: the `Palette` vocabulary
-        // (canonicalEffectNames / canonicalLinePetNames, parseColorToken,
-        // HexColor, LinePet), `ScreenCoords`, `ConfigSchema`, `LogKit` and
-        // `CLIKit`.
+        // (canonicalEffectNames, parseColorToken, HexColor, LinePet),
+        // `ScreenCoords`, `Glob`, `ConfigSchema`, `LogKit` and `CLIKit`.
         //
         // Swap to `.package(path: "../sill")` for atomic local sill+halo
         // editing during dev; the committed form pins the published tag.
         // `.upToNextMinor` off the current major, the same pin shape as the
-        // rest of the family. `ConfigSchema` drives BOTH the config.toml
-        // decode AND the JSON Schema emitted for taplo completion
-        // (`halo config --emit-schema`). 11.2.0 is the floor because its
-        // `AnimatedBorderView` stops its clock while nothing on the ring
-        // moves, and can glow without an effect (sill#271).
-        //
-        // COUPLED with swift-toml-edit below: sill >= 8.1.0 requires
-        // swift-toml-edit 3.x, sill <= 8.0.x requires 2.x — bumping either
-        // alone fails to resolve, so they move together in one commit.
-        // Dependabot ignores akira-toriyama/*, so nothing else warns.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "11.2.0")),
-        // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
-        // Provides the `Toml` module halo reads config with (`Toml.parseFlat`,
-        // the sole call site); the module name is unchanged so `import Toml`
-        // survives. v3.0.0 made `Toml.parse` delegate to the strict tiler;
-        // `parseFlat` stays the lenient line scanner BY DESIGN, so the major
-        // is a no-op here.
-        .package(url: "https://github.com/akira-toriyama/swift-toml-edit", .upToNextMajor(from: "3.0.0")),
+        // rest of the family. 13.0.0 is the floor for `ConfigFile`, through
+        // which halo reads config.toml. swift-toml-edit comes with it: halo
+        // imports nothing from that package, so it has no pin of its own.
+        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.0.0")),
     ],
     targets: [
         .target(
             name: "HaloCore",
             dependencies: [
                 .product(name: "Palette", package: "sill"),
-                // Toml: the family's pure config parser (`Toml.parseFlat`).
-                .product(name: "Toml", package: "swift-toml-edit"),
-                // ConfigSchema: one declarative `Spec` drives BOTH the
-                // config.toml decode and the JSON Schema emitted for taplo
-                // completion (`halo config --emit-schema`) — so the two never drift.
+                // ConfigSchema: one declarative `Spec` drives the
+                // config.toml decode, the report of what is wrong with the
+                // file and the JSON Schema for the editor
+                // (`halo config --emit-schema`), so they never drift.
                 .product(name: "ConfigSchema", package: "sill"),
                 // LogKit: the family's `/tmp/<app>.log` + `<APP>_DEBUG`
                 // logger, behind HaloCore's one `log`.
@@ -90,11 +74,16 @@ let package = Package(
                 .product(name: "CLIKit", package: "sill"),
                 // ScreenCoords: window-server bounds → AppKit frames.
                 .product(name: "ScreenCoords", package: "sill"),
+                // Glob: the bundle-id patterns of `[exclude].apps`.
+                .product(name: "Glob", package: "sill"),
             ]),
         .executableTarget(
             name: "Halo",
             dependencies: [
                 "HaloCore",
+                // ConfigSchema: `ConfigFile`, which BorderController loads
+                // config.toml through.
+                .product(name: "ConfigSchema", package: "sill"),
                 .product(name: "Effects", package: "sill"),
                 // The ring itself: OverlayShell, AnimatedBorderView and
                 // LinePetsView, in a palette from PaletteKit.
@@ -116,10 +105,12 @@ let package = Package(
             dependencies: [
                 "HaloCore",
                 .product(name: "Palette", package: "sill"),
-                .product(name: "ConfigSchema", package: "sill"),
                 .product(name: "CLIKit", package: "sill"),
             ]),
-        // The ring's pixels and its window. These need a window server.
-        .testTarget(name: "HaloTests", dependencies: ["Halo"]),
+        // The ring's pixels and its window, and the config halo runs on. The
+        // ring needs a window server.
+        .testTarget(
+            name: "HaloTests",
+            dependencies: ["Halo", .product(name: "ConfigSchema", package: "sill")]),
     ]
 )

@@ -88,9 +88,11 @@ With Reduce Motion on (System Settings → Accessibility), the ring stands
 still: no flash, no colour cycle, no breathing, and the pets stop. The
 shake and the sound stay.
 
-Unknown or malformed keys are ignored and keep the default. Edits apply
-**live** — halo watches `config.toml` and hot-reloads it once a save
-settles, no restart.
+Unknown or malformed keys are ignored and keep the default. A file that is
+not valid TOML is ignored as a whole: halo keeps the settings in use, or
+starts on the defaults. `/tmp/halo.log` names each mistake with its line.
+Edits apply **live** — halo watches `config.toml` and hot-reloads it once a
+save settles, no restart.
 
 ## Build / run (dev)
 

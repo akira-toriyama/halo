@@ -17,7 +17,7 @@ final class ConfigSchemaDriftTests: XCTestCase {
         let url = repoRoot.appendingPathComponent("config.schema.json")
         let committed = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(
-            committed, HaloConfig.jsonSchema,
+            committed, HaloConfig.configSpec.jsonSchema(),
             "config.schema.json is stale — run "
                 + "`halo config --emit-schema > config.schema.json` and commit.")
     }

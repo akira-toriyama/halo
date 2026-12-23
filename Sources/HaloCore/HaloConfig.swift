@@ -1,29 +1,23 @@
-import ConfigSchema
-import Foundation
+import CoreGraphics
+import Glob
 import Palette
-import Toml
 
-// halo configuration. Mirrors facet's `[border]` config surface (same
-// keys / semantics) so the two feel the same: an `effect` palette layered
-// on a base color, with glow / width / cycle / breath. Read from
-// ~/.config/halo/config.toml at launch and hot-reloaded whenever the file
-// changes (`BorderController.reloadConfig`, driven by sill's
-// `FileWatcher`); unknown / malformed keys keep their default (facet's
-// clamp-to-default — a typo can never break the ring).
+// halo's settings, with the defaults it runs on. `HaloConfig+Spec.swift` says
+// how `~/.config/halo/config.toml` fills them.
+//
+// `[border]` mirrors facet's, key for key and semantic for semantic, so the two
+// feel the same.
 //
 // Pure: colors stay `HexColor` (sill's Palette vocabulary); the app
-// materializes `NSColor` at the AppKit seam. Decode is driven by ONE
-// declarative `configSpec` (see `HaloConfig+Spec.swift`), which ALSO
-// emits the `config.toml` JSON Schema (`halo config --emit-schema`) — so the
-// parser and the editor-completion schema can never drift.
+// materializes `NSColor` at the AppKit seam.
 public struct HaloConfig: Sendable {
-    // --- border theme (mirror of facet [border]) ---
+    // --- border theme ---
     public var effect: String       = "neon"     // off | neon | cyber | vapor | kawaii | rainbow | chomp | random
     public var glow: Bool           = true
     public var width: CGFloat       = 3
-    public var cycleSeconds: CGFloat = 6          // rainbow / cycle-colors / breath period
-                                                   // (config key is `color-cycle-ms`; stored in
-                                                   //  the seconds that sill's border takes)
+    public var colorCycleMs: Int    = 6000        // rainbow / cycle-colors / breath period
+    /// `colorCycleMs` in the seconds that sill's border takes.
+    public var cycleSeconds: CGFloat { CGFloat(colorCycleMs) / 1000 }
     public var cycleColors: Bool    = false       // loop a non-rainbow effect through its flash palette
     public var minWidth: CGFloat?   = nil         // set both min/max (max>min) → width breathes
     public var maxWidth: CGFloat?   = nil
@@ -41,7 +35,7 @@ public struct HaloConfig: Sendable {
     /// resolves pid → bundle id (an `NSRunningApplication` lookup) and
     /// only when an exclusion is configured — see `RingDriver`.
     public func isExcluded(bundleID: String) -> Bool {
-        excludedApps.contains { globMatch($0, bundleID) }
+        excludedApps.contains { globMatch(bundleID, pattern: $0) }
     }
 
     // --- focus shake (moves the real window — needs Accessibility) ---
@@ -60,93 +54,4 @@ public struct HaloConfig: Sendable {
                                                    // (constant pt/s would crawl on a big window, sprint on a small one)
 
     public init() {}
-
-    /// The user config path (`~/.config/halo/config.toml`, tilde
-    /// expanded). The schema sidecar (`HaloConfig.schemaPath`) is written
-    /// next to it.
-    public static var configFilePath: String {
-        ("~/.config/halo/config.toml" as NSString).expandingTildeInPath
-    }
-
-    /// Read + decode `~/.config/halo/config.toml`. Missing / unreadable →
-    /// all defaults. Every schema violation is logged first
-    /// (`warnSchemaViolations`) so a hot-reload that "did nothing" says
-    /// why in /tmp/halo.log; the lenient decode then runs regardless.
-    /// Read-only by design: halo never writes the user's config (only the
-    /// schema sidecar, via `installSchema`).
-    public static func load() -> HaloConfig {
-        guard let text = try? String(contentsOfFile: configFilePath, encoding: .utf8)
-        else { return HaloConfig() }
-        warnSchemaViolations(text)
-        return parse(text)
-    }
-
-    /// Structural validation against the SAME `configSpec` that drives the
-    /// decode and `config --emit-schema` (sill's `Spec.validate`): the STRICT
-    /// counterpart to the lenient `parse`, surfacing the type / enum /
-    /// range / unknown-key mismatches the decode clamps or drops. Returns
-    /// every violation (empty = valid); throws only when `text` is not
-    /// parseable TOML at all.
-    public static func validate(_ text: String) throws -> [ValidationError] {
-        configSpec.validate(try Toml.parse(text))
-    }
-
-    /// Load-path validate (the family shape — facet / wand / perch): each
-    /// violation becomes one `config: …` line via `log.line`; nothing is
-    /// rejected. When the strict `Toml.parse` refuses the file (an unquoted
-    /// string, a line without `=`, a datetime — the classic typos, which
-    /// the lenient `parseFlat` scanner just drops line by line) the
-    /// rejection is logged and the validate runs over what the scanner DID
-    /// read, so the other keys' violations still surface. Returns the
-    /// violation count.
-    @discardableResult
-    public static func warnSchemaViolations(_ text: String) -> Int {
-        let errors: [ValidationError]
-        do {
-            errors = try validate(text)
-        } catch {
-            log.line("config: not strict TOML (\(error)) — the offending line is dropped; "
-                     + "validating the rest")
-            errors = configSpec.validate(lenientRoot(text))
-        }
-        for e in errors { log.line("config: \(e.message)") }
-        return errors.count
-    }
-
-    /// The nested root `Spec.validate` walks, rebuilt from the lenient flat
-    /// scan: one `.table` per `[header]`. halo's headers are single-segment
-    /// and it has no top-level keys or `[[arrays]]`, so the fold is exact.
-    private static func lenientRoot(_ text: String) -> [String: Toml.Value] {
-        var root: [String: Toml.Value] = [:]
-        for (header, fields) in Toml.parseFlat(text).tables where !header.isEmpty {
-            root[header] = .table(fields)
-        }
-        return root
-    }
-
-    /// Decode config.toml SOURCE. The uniform `[block]` keys are driven by
-    /// the single declarative `configSpec` (which ALSO emits the JSON
-    /// Schema — see `HaloConfig+Spec.swift`), so the parse and the
-    /// editor-completion schema can never drift.
-    public static func parse(_ text: String) -> HaloConfig {
-        var c = HaloConfig()
-        configSpec.decode(Toml.parseFlat(text).tables, into: &c)
-        return c
-    }
-}
-
-/// Anchored `*` / `?` glob match, case-insensitive — the same grammar
-/// wand's `[exclude].apps` documents, so one exclusion list reads the
-/// same family-wide.
-public func globMatch(_ pattern: String, _ s: String) -> Bool {
-    var re = "^"
-    for ch in pattern.lowercased() {
-        switch ch {
-        case "*": re += ".*"
-        case "?": re += "."
-        default:  re += NSRegularExpression.escapedPattern(for: String(ch))
-        }
-    }
-    re += "$"
-    return s.lowercased().range(of: re, options: .regularExpression) != nil
 }

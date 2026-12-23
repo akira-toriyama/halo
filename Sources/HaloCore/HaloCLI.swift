@@ -48,6 +48,6 @@ public enum HaloCLI {
     /// which appends a newline: the schema already ends with one.
     @MainActor
     static func emitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: HaloConfig.jsonSchema)
+        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: HaloConfig.configSpec.jsonSchema())
     }
 }
