@@ -133,9 +133,7 @@ halo reads `~/.config/halo/config.toml`. The template is
 | The log reports each problem once, in a `config: …` line with its place in the file | the line and the column, or the line alone for one that is not TOML. An unknown table, a key above the first table header and a colour that does not parse are reported too, which they were not at the baseline. Of several lines that are not TOML, one is named | `ConfigReportTests` |
 | `effect` and `line-pets` accept a name in any case | the log does not report it; the editor marks it, because JSON Schema cannot ignore case | `ConfigDecodeTests`, `ConfigReportTests` |
 | No config file, or one with no known key: every default | also when the file is deleted while halo runs | `BorderControllerTests`, `ConfigDecodeTests` |
-
-Known drift at this baseline: the README and the comments of `config.toml` list 8
-values for `effect`, and the schema accepts 18.
+| The template names every value of `effect` | in the comment above the key | `ConfigSchemaDriftTests` |
 
 ## 9. Files and permissions
 

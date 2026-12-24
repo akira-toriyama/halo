@@ -16,9 +16,11 @@
 
 [border]
 # Effect palette layered on the ring (mirrors facet's [border] effect):
-#   off | neon | cyber | vapor | kawaii | rainbow | chomp | random
-# (chomp = arcade blue ring blinking pellet-yellow / ghost-red; shares
-# the cross-app `chomp` effect with facet & wand.)
+#   neon | cyber | vapor | kawaii | rainbow | chomp | voltage | toxic
+#   ember | solar-veil | molten-vein | coin-op | arcane | biolume
+#   midas | spectre
+#   random — one of them, picked at launch and at each reload
+#   off    — no effect: the ring is drawn in `color`
 effect = "neon"
 # Soft outward glow.
 glow = true

@@ -56,11 +56,10 @@ curl -fsSL https://raw.githubusercontent.com/akira-toriyama/halo/main/config.tom
 
 Keys mirror facet's `[border]` surface:
 
-- `effect` — `off | neon | cyber | vapor | kawaii | rainbow | chomp | random`
-  (the palette layered on the ring; the focus flash blinks through it.
-  `chomp` is the cross-app arcade effect shared with facet & wand —
-  blue at rest, blinking pellet-yellow / ghost-red)
-- `glow`, `width`, `color` (resting color when `effect = off`)
+- `effect` — the palette layered on the ring, which the focus flash blinks
+  through. [config.toml](config.toml) lists the names; `random` picks one at
+  launch and at each reload, and `off` draws the ring in `color`
+- `glow`, `width`, `color`
 - `color-cycle-ms`, `cycle-colors` (loop a non-rainbow effect through its
   palette), `min-width` / `max-width` (set both to make the width breathe)
 - `corner-radius`, `pad`, `min-size`
