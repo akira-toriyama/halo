@@ -110,13 +110,8 @@ final class BorderController {
             return
         }
         applyConfig(config)
-        // If shake was just turned on but Accessibility isn't granted,
-        // fire() would silently no-op — say so (grant takes effect live,
-        // no restart, since fire() re-checks trust each time).
-        if cfg.shake && !WindowShake.trusted {
-            log.line("shake is on but Accessibility isn't granted — enable halo in "
-                + "System Settings → Privacy & Security → Accessibility (no restart needed)")
-        }
+        // Without the grant, a shake that was just turned on does nothing.
+        if cfg.shake && !WindowShake.trusted { log.line(WindowShake.needsAccessibility) }
     }
 
     private func perform(_ action: RingAction) {

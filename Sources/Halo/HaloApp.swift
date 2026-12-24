@@ -79,8 +79,7 @@ final class HaloDelegate: NSObject, NSApplicationDelegate {
         // feature is on — `shake = false` keeps halo permission-free.
         if border.config.shake,
            !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
-            log.line("focus-shake needs Accessibility — grant halo in System Settings → "
-                + "Privacy & Security → Accessibility, then restart (or set shake = false)")
+            log.line(WindowShake.needsAccessibility)
         }
 
         guard events.start() else {

@@ -16,8 +16,9 @@
 //   HaloCore   pure logic: config decode + schema (ConfigSchema), the
 //              focus resolve over window snapshots, the driver that turns
 //              window events into ring actions, overlay ↔ ring geometry,
-//              the shake curve, the process `log` (sill LogKit). No AppKit,
-//              no SkyLight, no AX. Fully testable.
+//              the shake curve and the fate of a deferred shake, the
+//              process `log` (sill LogKit). No AppKit, no SkyLight, no AX.
+//              Fully testable.
 //
 //   Halo       executable: @main, the private-SkyLight event seam, the
 //              window-list read, the ring (sill's overlay window with its
@@ -51,10 +52,12 @@ let package = Package(
         // Swap to `.package(path: "../sill")` for atomic local sill+halo
         // editing during dev; the committed form pins the published tag.
         // `.upToNextMinor` off the current major, the same pin shape as the
-        // rest of the family. 13.0.0 is the floor for `ConfigFile`, through
-        // which halo reads config.toml. swift-toml-edit comes with it: halo
-        // imports nothing from that package, so it has no pin of its own.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.0.0")),
+        // rest of the family. 13.2.0 is the first release whose border plays
+        // the whole of a flash that comes in the turn the ring appears,
+        // whichever of the window and the ring `RingOverlay` shows first.
+        // swift-toml-edit comes with sill: halo imports nothing from that
+        // package, so it has no pin of its own.
+        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.2.0")),
     ],
     targets: [
         .target(

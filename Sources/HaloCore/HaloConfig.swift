@@ -12,7 +12,7 @@ import Palette
 // materializes `NSColor` at the AppKit seam.
 public struct HaloConfig: Sendable {
     // --- border theme ---
-    public var effect: String       = "neon"     // off | neon | cyber | vapor | kawaii | rainbow | chomp | random
+    public var effect: String       = "neon"     // one of sill's `canonicalEffectNames`
     public var glow: Bool           = true
     public var width: CGFloat       = 3
     public var colorCycleMs: Int    = 6000        // rainbow / cycle-colors / breath period

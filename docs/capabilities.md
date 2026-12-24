@@ -68,7 +68,7 @@ Terms follow [glossary.md](glossary.md).
 | Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"`; a hot reload does not cut it | `RingDriverTests` checks when it starts; `RingOverlayTests` and `halo-ring` the rest |
 | Shake: the focused window swings left and right and returns to its exact origin | position only, `shake-amplitude` points, `shake-duration-ms`; not at launch | `ShakeCurveTests` checks the curve, `RingDriverTests` when it starts |
 | The shake picks the ringed window among the app's windows | falls back to the app's focused window; does nothing for a window that Accessibility cannot move | nothing |
-| A focus change by click shakes on release; one that becomes a drag does not shake | the drag threshold is 6 pt of pointer travel | nothing |
+| A focus change by click shakes on release; one that becomes a drag does not shake | with any mouse button; the drag threshold is 6 pt of pointer travel. At the baseline the release of the left button alone ended the wait, so a click of another button shook at the next left click | `DeferredShakeTests` checks the decision; nothing checks that the app asks for it |
 | A shake stops when a mouse button goes down, or when the next one starts | the window goes back to its origin first | nothing |
 | Sound: plays the file at `sound` at `sound-volume` | `~` is expanded; a new cue restarts the running one; not at launch; a file that does not load is logged and ignored | `RingDriverTests` checks when it plays; nothing checks the playback |
 
@@ -130,12 +130,10 @@ halo reads `~/.config/halo/config.toml`. The template is
 | Hot reload: a saved change applies without a restart, once per save | in-place writes and atomic replaces; `[exclude]` and `min-size` take effect at the next poll or window event | `halo-hug`; `RingDriverTests` checks the last part |
 | A wrong key or value never stops halo | an unknown key or effect, a wrong type, a fraction in `color-cycle-ms` and a colour that does not parse keep the default; a number out of range is clamped; an unknown pet is dropped. At the baseline the fraction was reported and used | `ConfigDecodeTests` |
 | A file that is not TOML, or cannot be read, is refused as a whole | the settings in use stay until the file is fixed; at launch they are the defaults. sill's `ConfigFile` does this for every app that loads its config through it (decided on 2026-12-15). At the baseline halo dropped the line that is not TOML and used the others, and a file that could not be read brought the defaults back | `BorderControllerTests`, `ConfigDecodeTests` |
-| The log reports each problem once, in a `config: …` line with its place in the file | the line and the column, or the line alone for one that is not TOML. An unknown table, a key above the first table header and a colour that does not parse are reported too, which they were not at the baseline. Of several lines that are not TOML, one is named | `ConfigReportTests` |
+| The log reports each problem once, in a `config: …` line with its place in the file | the line and the column, or the line alone for one that is not TOML. An unknown table, a key above the first table header and a colour that does not parse are reported too, which they were not at the baseline. So is a name defined twice: a later value replaces the earlier one, a later table adds to it. Of several lines that are not TOML, one is named | `ConfigReportTests` |
 | `effect` and `line-pets` accept a name in any case | the log does not report it; the editor marks it, because JSON Schema cannot ignore case | `ConfigDecodeTests`, `ConfigReportTests` |
 | No config file, or one with no known key: every default | also when the file is deleted while halo runs | `BorderControllerTests`, `ConfigDecodeTests` |
-
-Known drift at this baseline: the README and the comments of `config.toml` list 8
-values for `effect`, and the schema accepts 18.
+| The template names every value of `effect` | in the comment above the key | `ConfigSchemaDriftTests` |
 
 ## 9. Files and permissions
 
