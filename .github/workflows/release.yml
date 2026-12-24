@@ -9,8 +9,8 @@ name: Release
 # supplies only halo's name + install prose. glyph's release reusable is the
 # successor of akira-toriyama/.github's release.yml@v1 (git-cliff); halo was
 # its last release caller, so this flip lets that reusable retire. The
-# git-cliff era config (cliff.toml) is gone — the classification table lives
-# inside the glyph binary (`glyph rules`).
+# git-cliff era config (cliff.toml) is gone — the patterns that classify a
+# commit live in this repo's glyph.toml.
 on:
   push:
     branches: [main]
