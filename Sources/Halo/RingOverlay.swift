@@ -32,9 +32,6 @@ final class RingOverlay {
         if shell.isVisible {
             shell.panel.setFrame(frame, display: true)
         } else {
-            // In this order, a `flash()` in the same turn is part of the view
-            // that appears, and sill's border plays it from the start. A view
-            // that `show` has laid out drops a flash that comes right after.
             shell.show(at: frame)
             shell.rootView.isShown = true
         }

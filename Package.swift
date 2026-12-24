@@ -52,11 +52,12 @@ let package = Package(
         // Swap to `.package(path: "../sill")` for atomic local sill+halo
         // editing during dev; the committed form pins the published tag.
         // `.upToNextMinor` off the current major, the same pin shape as the
-        // rest of the family. 13.1.0 is the first release whose pets draw 30
-        // frames a second; before it they drew every frame of the screen.
+        // rest of the family. 13.2.0 is the first release whose border plays
+        // the whole of a flash that comes in the turn the ring appears,
+        // whichever of the window and the ring `RingOverlay` shows first.
         // swift-toml-edit comes with sill: halo imports nothing from that
         // package, so it has no pin of its own.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.1.0")),
+        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.2.0")),
     ],
     targets: [
         .target(

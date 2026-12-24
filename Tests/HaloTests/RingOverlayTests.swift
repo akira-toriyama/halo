@@ -204,8 +204,7 @@ final class RingOverlayTests: XCTestCase {
     }
 
     /// The driver hugs and flashes in one turn, at launch and when the ring
-    /// comes back. On the overlay's own window, since the order in which it
-    /// shows the window and the ring decides whether the flash is cut.
+    /// comes back. On the overlay's own window, which `hug` shows in that turn.
     func testTheRingFlashesInFullAsItAppears() throws {
         try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "this Mac shows no flash")
         var overlay = RingOverlay()
