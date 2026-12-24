@@ -60,6 +60,11 @@ final class WindowShake {
     /// Accessibility granted? (Required to move another app's window.)
     static var trusted: Bool { AXIsProcessTrusted() }
 
+    /// What the log says while the shake is on and the grant is missing. No
+    /// restart: every `fire` asks for the grant again.
+    static let needsAccessibility = "focus-shake needs Accessibility — turn halo on in System Settings → "
+        + "Privacy & Security → Accessibility (no restart needed), or set shake = false"
+
     /// Shake the window `wid` (the one the ring/flash resolved) owned by
     /// app `pid`. No-op without AX trust, or when the app won't surface a
     /// movable matching window.
