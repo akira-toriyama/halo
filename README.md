@@ -95,9 +95,9 @@ save settles, no restart.
 
 ## Build / run (dev)
 
-The deploy flow mirrors facet's: `package.sh` assembles `Halo.app`,
-`run.sh` builds + relaunches it, releases are a rolling GitHub draft, and
-Homebrew is bumped automatically on publish.
+`package.sh` assembles `Halo.app`, and `run.sh` builds + relaunches it.
+[Releasing a family app](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)
+is the release procedure.
 
 ```sh
 ./run.sh          # build release → assemble Halo.app → relaunch (HALO_DEBUG on → /tmp/halo.log)
