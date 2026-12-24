@@ -16,8 +16,9 @@
 //   HaloCore   pure logic: config decode + schema (ConfigSchema), the
 //              focus resolve over window snapshots, the driver that turns
 //              window events into ring actions, overlay ↔ ring geometry,
-//              the shake curve, the process `log` (sill LogKit). No AppKit,
-//              no SkyLight, no AX. Fully testable.
+//              the shake curve and the fate of a deferred shake, the
+//              process `log` (sill LogKit). No AppKit, no SkyLight, no AX.
+//              Fully testable.
 //
 //   Halo       executable: @main, the private-SkyLight event seam, the
 //              window-list read, the ring (sill's overlay window with its

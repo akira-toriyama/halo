@@ -68,7 +68,7 @@ Terms follow [glossary.md](glossary.md).
 | Flash: five blinks through the effect's palette, about 167 ms, 1.5 pt wider | also at launch and when the ring comes back; none with `effect = "off"`; a hot reload does not cut it | `RingDriverTests` checks when it starts; `RingOverlayTests` and `halo-ring` the rest |
 | Shake: the focused window swings left and right and returns to its exact origin | position only, `shake-amplitude` points, `shake-duration-ms`; not at launch | `ShakeCurveTests` checks the curve, `RingDriverTests` when it starts |
 | The shake picks the ringed window among the app's windows | falls back to the app's focused window; does nothing for a window that Accessibility cannot move | nothing |
-| A focus change by click shakes on release; one that becomes a drag does not shake | the drag threshold is 6 pt of pointer travel | nothing |
+| A focus change by click shakes on release; one that becomes a drag does not shake | with any mouse button; the drag threshold is 6 pt of pointer travel. At the baseline the release of the left button alone ended the wait, so a click of another button shook at the next left click | `DeferredShakeTests` checks the decision; nothing checks that the app asks for it |
 | A shake stops when a mouse button goes down, or when the next one starts | the window goes back to its origin first | nothing |
 | Sound: plays the file at `sound` at `sound-volume` | `~` is expanded; a new cue restarts the running one; not at launch; a file that does not load is logged and ignored | `RingDriverTests` checks when it plays; nothing checks the playback |
 

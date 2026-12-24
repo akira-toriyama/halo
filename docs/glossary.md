@@ -2,12 +2,11 @@
 
 The vocabulary halo's code, its doc comments and its task bodies use as terms of
 art. It exists to stop the reader and Claude Code from meaning two different
-things by one word. halo is small (17 files, ~1,500 lines across two modules,
-`HaloCore` and `Halo`) but almost every
-word in it names a distinction that is expensive to collapse — *ring* vs
-*overlay*, *pad* vs *glowPad*, *event* vs *poll*, *flash* vs *shake* vs *sound*,
-*read-only* vs *moves the window* — and in each entry below the **distinction is
-the content**. An entry that only restated the name would be worth nothing.
+things by one word. halo is small, but almost every word in it names a
+distinction that is expensive to collapse — *ring* vs *overlay*, *pad* vs
+*glowPad*, *event* vs *poll*, *flash* vs *shake* vs *sound*, *read-only* vs
+*moves the window* — and in each entry below the **distinction is the content**.
+An entry that only restated the name would be worth nothing.
 
 **Ordering: grouped by area, not alphabetical.** Nearly every term is meaningful
 only next to its neighbours: *event seam → notify proc → drain pump → resolve →
@@ -245,13 +244,15 @@ cached. That is why granting the permission takes effect live, with no restart.
 is ambiguous: a plain click-to-focus (which SHOULD shake) or the start of a
 window drag (which must NOT — halo's position sine would land on top of the OS's
 cursor-track and yank the window off the cursor). halo cannot tell them apart
-until the gesture ends, so it starts nothing and holds the decision. Keyboard and
-programmatic focus changes shake immediately.
-`Sources/Halo/WindowShake.swift`, *armDeferred(pid:wid:)*.
+until the gesture ends, so it starts nothing and looks at the buttons and the
+pointer until it can. It is the same for every button. Keyboard and programmatic
+focus changes shake immediately. `Sources/HaloCore/DeferredShake.swift`,
+*DeferredShake*.
 
 **drag threshold** — the 6pt of pointer travel that resolves a deferred shake:
 travel past it and the gesture was a drag (drop the shake), release within it and
-it was a click (shake now). `Sources/Halo/WindowShake.swift`, *dragThreshold*.
+it was a click (shake now). `Sources/HaloCore/DeferredShake.swift`,
+*dragThreshold*.
 
 **envelope** — the `(1 − p)` decay term in
 `x(p) = origin.x + amplitude · sin(2π·cycles·p) · (1 − p)`. It does two jobs: it
@@ -393,8 +394,8 @@ ring, the resolve, the three feedback modalities, and the config surface. Everyt
 
 **Core vs App** — the two modules. `HaloCore` is pure: the config decode and
 schema, the resolve over snapshots, the driver and what it decides, the overlay ↔
-ring geometry, the shake curve, and the process `log` —
-nothing that imports AppKit, SkyLight or AX, so all of it runs under
+ring geometry, the shake curve, the fate of a deferred shake, and the process
+`log` — nothing that imports AppKit, SkyLight or AX, so all of it runs under
 `Tests/HaloCoreTests` with no window server.
 `Halo` is the executable: the event seam, the window-list read, the overlay and
 the ring in it, the AX shake, the sound. The

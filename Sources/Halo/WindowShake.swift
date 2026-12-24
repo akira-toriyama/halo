@@ -32,9 +32,8 @@ private let axGetWindow: AXGetWindowFn? = {
 // lazy-AX apps won't surface a movable focused window → fire() no-ops
 // on them (a known, accepted limitation).
 //
-// @MainActor: fire() comes from BorderController, the timer and the
-// gesture monitor run on the main run loop, so every AX call stays on
-// main — and the compiler now checks it.
+// @MainActor: fire() comes from BorderController and the timers run on the
+// main run loop, so every AX call stays on main — and the compiler checks it.
 @MainActor
 final class WindowShake {
     /// Peak horizontal swing in points (config `shake-amplitude`).
@@ -42,20 +41,17 @@ final class WindowShake {
     /// Total shake duration in ms (config `shake-duration-ms`).
     var durationMs: Double = 250
 
-    private let hz: Double = 90            // AX-write frame rate
+    private let hz: Double = 90            // rate of the AX writes, and of the looks at a held button
 
     private var timer: Timer?
     private var win: AXUIElement?
     private var origin: CGPoint = .zero
     private var startUptime: TimeInterval = 0
 
-    // Deferred mouse-driven shake: a focus change while a button is held
-    // could be a click (shake on release) or a drag (no shake). We hold
-    // the decision here until the gesture ends.
-    private var pending: (pid: pid_t, wid: CGWindowID)?
-    private var armPoint: CGPoint = .zero
-    private var gestureMonitor: Any?
-    private let dragThreshold: CGFloat = 6   // pt of pointer travel ⇒ drag, not click
+    /// The shake of a focus change under a held mouse button, until the button
+    /// says whether that was a click or a drag. `gestureTimer` runs as long.
+    private var deferred: DeferredShake?
+    private var gestureTimer: Timer?
 
     /// Accessibility granted? (Required to move another app's window.)
     static var trusted: Bool { AXIsProcessTrusted() }
@@ -76,50 +72,38 @@ final class WindowShake {
         // start of a window drag (which must NOT — our kAXPosition sine
         // would land ON TOP of the OS's cursor-track and yank the window
         // off the cursor: the "DnD drift" against facet's observe-only
-        // real-window drag). We can't tell click from drag until the
-        // gesture ends, so defer the decision (no shake starts now, so a
-        // drag never jerks). Keyboard / programmatic focus changes (no
-        // button held) shake immediately, as before.
-        if NSEvent.pressedMouseButtons != 0 {
-            armDeferred(pid: pid, wid: wid)
-            return
-        }
-        start(pid: pid, wid: wid)
-    }
-
-    /// Hold a mouse-driven focus shake until the gesture resolves: fire on
-    /// mouse-up if the pointer stayed within `dragThreshold` (a click),
-    /// drop it if it travelled past (a drag). One lazily-installed global
-    /// monitor drives the decision and no-ops whenever nothing is pending.
-    private func armDeferred(pid: pid_t, wid: CGWindowID) {
-        pending = (pid, wid)
-        armPoint = NSEvent.mouseLocation
-        if gestureMonitor == nil {
-            // Global monitors are delivered on the main run loop; the SDK
-            // block carries no isolation, so assert it like the timers do.
-            gestureMonitor = NSEvent.addGlobalMonitorForEvents(
-                matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] e in
-                MainActor.assumeIsolated { self?.onGesture(e) }
-            }
+        // real-window drag). No shake starts now, so a drag never jerks.
+        // Keyboard / programmatic focus changes (no button held) shake
+        // immediately.
+        if NSEvent.pressedMouseButtons == 0 {
+            deferred = nil
+            start(pid: pid, wid: wid)
+        } else {
+            deferred = DeferredShake(pid: pid, windowID: wid, pointer: NSEvent.mouseLocation)
+            watchGesture()
         }
     }
 
-    private func onGesture(_ e: NSEvent) {
-        guard pending != nil else { return }
-        switch e.type {
-        case .leftMouseDragged:
-            let p = NSEvent.mouseLocation
-            if hypot(p.x - armPoint.x, p.y - armPoint.y) > dragThreshold {
-                pending = nil                      // became a drag → no shake
-            }
-        case .leftMouseUp:
-            if let pend = pending {
-                pending = nil
-                start(pid: pend.pid, wid: pend.wid)  // was a click → shake now
-            }
-        default:
-            break
+    /// Look at the buttons and the pointer until `deferred` is decided. A timer
+    /// and not an event monitor, so that the end of the gesture is read from what
+    /// `fire` read its start from. A monitor that misses the release leaves the
+    /// shake waiting for the next click anywhere.
+    private func watchGesture() {
+        guard gestureTimer == nil else { return }
+        let t = Timer(timeInterval: 1.0 / hz, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkGesture() }
         }
+        RunLoop.main.add(t, forMode: .common)
+        gestureTimer = t
+    }
+
+    private func checkGesture() {
+        let outcome = deferred?.outcome(buttons: NSEvent.pressedMouseButtons, pointer: NSEvent.mouseLocation)
+        if outcome == .wait { return }
+        gestureTimer?.invalidate()
+        gestureTimer = nil
+        if outcome == .shake, let d = deferred { start(pid: d.pid, wid: d.windowID) }
+        deferred = nil
     }
 
     /// Begin the shake animation on the resolved window.
