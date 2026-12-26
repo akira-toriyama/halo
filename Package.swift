@@ -57,7 +57,7 @@ let package = Package(
         // whichever of the window and the ring `RingOverlay` shows first.
         // swift-toml-edit comes with sill: halo imports nothing from that
         // package, so it has no pin of its own.
-        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.2.0")),
+        .package(url: "https://github.com/akira-toriyama/sill", .upToNextMinor(from: "13.4.0")),
     ],
     targets: [
         .target(
