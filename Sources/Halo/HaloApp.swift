@@ -5,12 +5,9 @@ import HaloCore
 
 // halo — active-window border. Entry point + lifecycle.
 //
-// `@main enum HaloApp` — NOT top-level `main.swift`: the enum form keeps
-// `@testable import Halo` possible without launching the agent (the
-// family's shape — perch / wand / chord / glance). The file is named
-// after the type, not `Main.swift`: a case-only rename of main.swift
-// fails `git checkout` on a case-insensitive APFS checkout (measured on
-// capsule's worktree, 2026-09-03).
+// The file is named after the type, not `Main.swift`: a case-only rename
+// of main.swift fails `git checkout` on a case-insensitive APFS checkout
+// (measured on capsule's worktree, 2026-09-03).
 //
 // CLI surface. halo is config-driven — `~/.config/halo/config.toml`
 // (hot-reloaded on save) is the entire control plane; there is no runtime
