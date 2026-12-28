@@ -117,7 +117,7 @@ signs ad-hoc, which works but drops the grant whenever the binary changes
 stops and says how to go on. macOS keeps the grants of `Halo-dev.app`
 (`com.halo.app.dev`) apart from those of an installed halo.
 
-Commits follow the facet-family gitmoji-driven convention
+Commits follow the patterns in [glyph.toml](glyph.toml)
 (`glyph hook install` for the local hook; see
 [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)).
 
