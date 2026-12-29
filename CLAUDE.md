@@ -16,7 +16,7 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 ## CLI の表面（設定駆動 — 操作用の CLI は無い）
 
 halo は**設定駆動**。操作の入り口は `~/.config/halo/config.toml`（保存すると hot reload される）だけで、実行中に操作する
-CLI は無い。atelier の Phase 3（family の CLI の文法の統一）で、halo には操作の verb を足さなかった。操作用の CLI を
+CLI は無い。family の CLI の文法を統一したときも、halo には操作の verb を足さなかった。操作用の CLI を
 新しく作るのは機能の追加で、refactor ではないため。
 
 コマンドラインは、1 つの sill `CLIKit.Grammar`
@@ -28,15 +28,15 @@ CLI は無い。atelier の Phase 3（family の CLI の文法の統一）で、
 brew services / LaunchAgent）は argv が空なので、agent を動かす。新しいコマンドは文法の新しい verb にし、argv を手で
 parse しない。`HaloCLITests` がすべての経路を解決する。
 
-## 共有ライブラリ（atelier）
+## 共有ライブラリ
 
-このアプリは、swift app family の共有ライブラリに載っている（計画は
-[atelier](https://github.com/akira-toriyama/atelier) を見る）。共有ライブラリが責務を持つところでは、**作り直さずに
+このアプリは、swift app family の共有ライブラリに載っている。共有ライブラリが責務を持つところでは、**作り直さずに
 ライブラリを拡張する**（目指すのは、「facet の theme をコピーして」と二度と言わないこと）。module → target の正確な配線は
 [Package.swift](Package.swift) が正本。
 
-- **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台（設計 →
-  [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)）。`HaloCore` が使うのは、
+- **[sill](https://github.com/akira-toriyama/sill)** — 共有の theming / CLI の土台。設計の正本は、sill の
+  [`README.md`](https://github.com/akira-toriyama/sill/blob/main/README.md) と
+  [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。`HaloCore` が使うのは、
   `Palette`（色・effect 名・pet の純粋な語彙）、`ConfigSchema`（config.toml の読み込み・decode・誤りの報告と、
   `config --emit-schema` の裏にある taplo の schema）、`Glob`（`[exclude].apps` の照合）、`LogKit`
   （プロセスの `log`: /tmp/halo.log。`HALO_DEBUG` で切り替える）、`CLIKit`（コマンドラインの文法）、`ScreenCoords`
@@ -46,7 +46,8 @@ parse しない。`HaloCLITests` がすべての経路を解決する。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML 実装（`Toml` module、
   toml_edit の Swift への移植）。sill の `ConfigSchema` が使い、halo は直接 import しない。
 
-## roadmap の board（GitHub Projects）
+## ロードマップの board / task の管理
 
-issue の流れ（集約した Project "roadmap" #5、既定は Inbox、Status の流れ、`Closes #N`）は、family 全体の方針。正本 →
-https://github.com/akira-toriyama/atelier/blob/main/docs/roadmap-board.md
+halo の task は、private repo [`akira-toriyama/projects`](https://github.com/akira-toriyama/projects) の
+furrow board にある。運用の規則は、その
+[CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md) である。

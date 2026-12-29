@@ -32,8 +32,7 @@ jobs:
       # Shared Swift build (setup-xcode + SPM cache + build + test). The
       # HaloCoreTests target is the config-schema drift guard: it asserts the
       # committed config.schema.json equals `configSpec.jsonSchema()`, so the
-      # editor schema can never drift from the parser (CLT ships no XCTest,
-      # so this only runs here in CI).
+      # editor schema can never drift from the parser.
       - uses: akira-toriyama/.github/actions/swift-build@v2
 
       - name: Assemble & ad-hoc sign app bundle
