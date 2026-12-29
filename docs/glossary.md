@@ -311,8 +311,8 @@ focus-sound do not follow it.
 ## 7. Config
 
 **config-driven** — halo's defining CLI decision: `~/.config/halo/config.toml` is
-the *entire* control plane, and there is no runtime control CLI. Under atelier
-Phase 3 (unifying the family's CLI grammar) halo got no control verbs, because
+the *entire* control plane, and there is no runtime control CLI. When the
+family's CLI grammar was unified, halo got no control verbs, because
 inventing a control CLI would be a feature, not a refactor. What command line it
 has — the one-shot `halo config --emit-schema`, help and the version — is a sill
 `CLIKit.Grammar` like every family tool's. `Sources/HaloCore/HaloCLI.swift`,
@@ -387,7 +387,7 @@ coordinate flip (`ScreenCoords`), the colour-token grammar, `ConfigSchema`, the 
 config-file watcher (`FileWatch`) and the command-line grammar (`CLIKit`). The
 standing direction is to EXTEND the
 library rather than reimplement — the north star being "never say *copy facet's
-theme* again". `CLAUDE.md`, *共有ライブラリ（atelier）*.
+theme* again". `CLAUDE.md`, *共有ライブラリ*.
 
 **what halo owns** — the window-event seam, the geometry of the overlay and the
 ring, the resolve, the three feedback modalities, and the config surface. Everything here is app-side by necessity, not by preference.

@@ -101,8 +101,6 @@ let package = Package(
             ]),
         // Pure-logic tests, plus the drift guard: the committed
         // config.schema.json must equal the live `configSpec.jsonSchema()`.
-        // CLT ships no XCTest, so these run in CI (the shared swift-build
-        // action's `swift test` step).
         .testTarget(
             name: "HaloCoreTests",
             dependencies: [
